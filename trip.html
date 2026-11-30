@@ -3673,6 +3673,40 @@ let _wikiUpgradeRunning = false;
 // in after it has loaded, so a failed image never leaves a broken card.
 const _DAY_PHOTO_CACHE_KEY = 'tripva_day_photos_v3';
 const _DAY_PHOTO_MISS_TTL_MS = 3 * 24 * 60 * 60 * 1000; // re-search a miss after 3 days
+function _dayPhotoKey(p, d, i) {
+  const stop = TripvaDayPhotos.stopForDay(p, d.day || (i + 1), d.heroSeed);
+  return [d.heroSeed || '', d.title || '', stop ? stop.name : ''].join('|').toLowerCase();
+}
+// First paint uses the day's own photo when we already know it. On a repeat
+// visit every pick is in the cache, so set d.heroImg before any card renders
+// instead of showing a city stock photo that upgradeTripImages swaps out later.
+function applyCachedDayPhotos(p) {
+  if (!p || !p.days || !window.TripvaDayPhotos || (p.trip && p.trip.isDemo)) return;
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(_DAY_PHOTO_CACHE_KEY) || '{}') || {}; } catch(e) { return; }
+  const used = new Set();
+  p.days.forEach((d, i) => {
+    if (d.imageUrl && !d.imageUrl.includes('loremflickr')) { used.add(d.imageUrl); return; }
+    if (d.heroImg) { used.add(d.heroImg); return; }
+    let key; try { key = _dayPhotoKey(p, d, i); } catch(e) { return; }
+    const hit = store[key];
+    if (hit && hit.url && (Date.now() - hit.ts) < _WIKI_TTL_MS && !used.has(hit.url)) { d.heroImg = hit.url; used.add(hit.url); }
+  });
+}
+// True while a day's own photo may still arrive: its card keeps the loading
+// shimmer instead of a stock photo that would be swapped out a moment later.
+function dayPhotoPending(p, d) {
+  return !!(window.TripvaDayPhotos && !(p && p.trip && p.trip.isDemo) &&
+    !(d.imageUrl && !d.imageUrl.includes('loremflickr')) && !d.heroImg);
+}
+// The search found nothing (or stopped): show the stock photo kept in data-bg.
+function paintDayFallback(i) {
+  const h = document.querySelector(`#dc-${i} .day-big-hero`);
+  if (h && !h.style.backgroundImage && h.dataset.bg) { h.style.backgroundImage = `url('${h.dataset.bg}')`; probeHeroBg(h, i); }
+}
+function paintAllDayFallbacks() {
+  document.querySelectorAll('.day-big-card[id^="dc-"]').forEach(c => paintDayFallback(+c.id.slice(3)));
+}
 async function upgradeTripImages(){
   if (_wikiUpgradeRunning) return;
   if (!plan || !plan.days || !plan.days.length || !window.TripvaDayPhotos) return;
@@ -3693,7 +3727,7 @@ async function upgradeTripImages(){
       let img = null;
       const hit = store[key];
       if (hit && !hit.url && (Date.now() - hit.ts) < _DAY_PHOTO_MISS_TTL_MS) {
-        continue; // searched recently, nothing suitable: keep the placeholder without re-searching
+        paintDayFallback(i); continue; // searched recently, nothing suitable: show the placeholder without re-searching
       } else if (hit && (Date.now() - hit.ts) < _WIKI_TTL_MS && hit.url && !usedImgs.has(hit.url)) {
         img = hit.url; usedImgs.add(img);
       } else {
@@ -3704,7 +3738,7 @@ async function upgradeTripImages(){
         store[key] = { url: img, ts: Date.now() }; save();
         await new Promise(r => setTimeout(r, 250)); // stay polite to the Wikipedia API
       }
-      if (!img || !(await loads(img))) continue;
+      if (!img || !(await loads(img))) { paintDayFallback(i); continue; }
       try { d.heroImg = img; } catch(e){}
       const dc = document.querySelector(`#dc-${i} .day-big-hero`);
       if (dc) dc.style.backgroundImage = `url('${img}')`;
@@ -3720,6 +3754,7 @@ async function upgradeTripImages(){
     }
   } finally {
     _wikiUpgradeRunning = false;
+    paintAllDayFallbacks(); // days the loop never reached (stopped early) get their placeholder
   }
 }
 
@@ -4379,8 +4414,11 @@ function populateDashboard(p) {
     // Day cards (compact summaries)
     const list=document.getElementById('daysList');
     list.innerHTML='';
+    applyCachedDayPhotos(p);
     (p.days||[]).forEach((d,i) => {
-      const imgUrl=getDayImage(d, i);
+      const realImg=(d.imageUrl&&!d.imageUrl.includes('loremflickr'))?d.imageUrl:(d.heroImg||null);
+      const imgUrl=realImg||getDayImage(d, i);
+      const photoPending=!realImg&&dayPhotoPending(p, d);
       const card=document.createElement('div');
       card.className='day-big-card'; card.id='dc-'+i;
       const eventCount=(d.timeline||[]).length;
@@ -4403,7 +4441,10 @@ function populateDashboard(p) {
       // Staggered paint of the placeholder. Skip it when a real photo is already
       // there: on a repeat visit the cached Wikipedia pick lands within ~50 ms,
       // and this delayed write used to paint stock photos over days 3+.
-      if (heroEl) setTimeout(() => { if (heroEl.style.backgroundImage) return; heroEl.style.backgroundImage = `url('${imgUrl}')`; probeHeroBg(heroEl, i); }, i * 150);
+      // Known photo: paint now. Photo still being found: keep the shimmer (the
+      // stock photo in data-bg is painted only if the search finds nothing).
+      if (heroEl && realImg) { heroEl.style.backgroundImage = `url('${imgUrl}')`; probeHeroBg(heroEl, i); }
+      else if (heroEl && !photoPending) setTimeout(() => { if (heroEl.style.backgroundImage) return; heroEl.style.backgroundImage = `url('${imgUrl}')`; probeHeroBg(heroEl, i); }, i * 150);
     });
 
     // Scroll day strip so the last pill is fully visible
@@ -4983,6 +5024,7 @@ function populateDashboard(p) {
   // Upgrade placeholder imagery to Wikipedia-backed city photos (non-blocking)
   if (typeof upgradeTripImages === 'function') {
     setTimeout(() => { try { upgradeTripImages(); } catch(e){} }, 150);
+    setTimeout(() => { try { paintAllDayFallbacks(); } catch(e){} }, 10000); // never leave a card on the shimmer
   }
   try { window.__pdTrace.push('end'); } catch(e){}
   } catch(_pdBodyErr) {
