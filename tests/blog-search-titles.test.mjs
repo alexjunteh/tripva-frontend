@@ -45,6 +45,14 @@ for (const [slug, want] of Object.entries(POSTS)) {
     assert.equal(article.description, desc);
   });
 
+  test(`${slug}: JSON-LD headline matches the visible H1 (the search title may differ)`, () => {
+    const ld = JSON.parse(attr(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
+    const article = [].concat(ld['@graph'] || ld).find((n) => n.headline) || ld;
+    const h1 = attr(html, /<h1[^>]*>([^<]*)<\/h1>/);
+    assert.ok(h1, 'no H1');
+    assert.equal(article.headline, decode(h1));
+  });
+
   test(`${slug}: canonical, og:url and @id stay on the extensionless address`, () => {
     assert.equal(attr(html, /rel="canonical" href="([^"]*)"/), url);
     assert.equal(attr(html, /property="og:url" content="([^"]*)"/), url);
