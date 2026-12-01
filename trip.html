@@ -6489,9 +6489,29 @@ const _fmtDur  = s => { if (!s) return ''; const h = Math.floor(s/3600), m = Mat
 const _fmtPrice = (p, cur) => p != null ? `${cur === 'USD' ? '$' : cur + ' '}${p}` : '—';
 const _esc = s => String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// Kiwi (tracked, 3% of the fare) is the main flight link; tracked Aviasales is
+// the "compare prices" link. Older backend responses have no kiwi field.
+function _fltPartner(link) {
+  const s = String(link || '');
+  if (s.includes('campaign_id=111') || s.includes('kiwi.com')) return 'kiwi';
+  if (s.includes('aviasales') || s.includes('campaign_id=100')) return 'aviasales';
+  if (s.includes('jetradar')) return 'jetradar';
+  return 'flights';
+}
+function _fltMainLink(links) {
+  return links?.kiwi || links?.aviasales || links?.jetradar || '';
+}
 function _fltBookBtn(link, label, cls = '') {
   if (!link) return '';
-  return `<a class="flt-book-btn${cls ? ' ' + cls : ''}" href="${_esc(link)}" target="_blank" rel="noopener" onclick="trackAffiliateClick('jetradar')">${label}</a>`;
+  return `<a class="flt-book-btn${cls ? ' ' + cls : ''}" href="${_esc(link)}" target="_blank" rel="noopener sponsored" onclick="trackAffiliateClick('${_fltPartner(link)}')">${label}</a>`;
+}
+function _fltCompareLink(link) {
+  if (!link) return '';
+  return `<a href="${_esc(link)}" target="_blank" rel="noopener sponsored" onclick="trackAffiliateClick('aviasales')" style="font-size:11px;color:var(--muted);text-decoration:underline;margin-left:10px;align-self:center">Compare prices on Aviasales</a>`;
+}
+function _fltBookRow(mainLink, mainLabel, compareLink) {
+  const cmp = compareLink && compareLink !== mainLink ? _fltCompareLink(compareLink) : '';
+  return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px">${_fltBookBtn(mainLink, mainLabel)}${cmp}</div>`;
 }
 
 // ── Places autocomplete ────────────────────────────────────────────────────
@@ -6563,8 +6583,8 @@ async function loadPriceCalendar(origin, destination, month) {
     for (const d of dates) {
       const dd = d.date.slice(8, 10);
       const color = colorBand(d.price);
-      const link = d.bookingLinks?.jetradar || d.bookingLinks?.aviasales || '#';
-      html += `<a href="${_esc(link)}" target="_blank" rel="noopener" onclick="trackAffiliateClick('jetradar')" style="text-decoration:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:2px">
+      const link = _fltMainLink(d.bookingLinks) || '#';
+      html += `<a href="${_esc(link)}" target="_blank" rel="noopener sponsored" onclick="trackAffiliateClick('${_fltPartner(link)}')" style="text-decoration:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:2px">
         <span style="font-size:10px;color:var(--muted)">${dd}</span>
         <span style="font-size:11px;font-weight:800;color:${color}">$${d.price}</span>
       </a>`;
@@ -6593,8 +6613,8 @@ async function loadMonthlyPrices(origin, destination) {
       const label = new Date(m.month + '-02').toLocaleString('default', { month: 'short', year: '2-digit' });
       const barPct = Math.round((m.price / Math.max(...prices)) * 100);
       const isCheapest = m.price === minP;
-      const link = m.bookingLinks?.jetradar || '#';
-      html += `<a href="${_esc(link)}" target="_blank" rel="noopener" onclick="trackAffiliateClick('jetradar')" style="text-decoration:none;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+      const link = _fltMainLink(m.bookingLinks) || '#';
+      html += `<a href="${_esc(link)}" target="_blank" rel="noopener sponsored" onclick="trackAffiliateClick('${_fltPartner(link)}')" style="text-decoration:none;display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
         <span style="font-size:11px;color:var(--muted);min-width:36px">${label}</span>
         <div style="flex:1;background:var(--surface2);border-radius:4px;height:8px;overflow:hidden">
           <div style="width:${barPct}%;height:100%;background:${isCheapest ? '#4ade80' : 'var(--purple)'}"></div>
@@ -6621,12 +6641,12 @@ async function loadExploreDestinations(origin) {
 
     let html = `<div class="flt-results-wrap"><div class="flt-result-hdr">EXPLORE FROM ${origin}</div>`;
     for (const d of dests) {
-      const link = d.bookingLinks?.jetradar || d.bookingLinks?.aviasales || '#';
+      const link = _fltMainLink(d.bookingLinks);
       const stops = d.transfers === 0 ? 'Non-stop' : `${d.transfers} stop${d.transfers>1?'s':''}`;
       html += `<div class="flt-card">
         <div class="flt-card-top"><span class="flt-route">${d.destination}</span><span class="flt-price">$${d.price}</span></div>
         <div class="flt-meta"><span>${d.airline || ''}</span><span>· ${stops}</span></div>
-        ${_fltBookBtn(link, 'Book on Jetradar →')}
+        ${_fltBookRow(link, d.bookingLinks?.kiwi ? 'Book on Kiwi.com →' : 'See flights →', d.bookingLinks?.aviasales)}
       </div>`;
     }
     html += '</div>';
@@ -6739,9 +6759,9 @@ async function searchFlights() {
       const dur    = _fmtDur(f.durationSec);
       const stops  = f.stops === 0 ? 'Non-stop' : `${f.stops} stop${f.stops>1?'s':''}`;
       const airline = (f.airlines || []).join(', ') || '—';
-      // Prefer affiliate-tracked Jetradar link over Google Flights (no commission)
-      const bookUrl = f.jetradarLink || f.bookingLink || '#';
-      const bookLabel = f.jetradarLink ? 'Book on Jetradar →' : 'Search Google Flights →';
+      // Tracked Kiwi first; Aviasales below it as the compare link; Google Flights earns nothing.
+      const bookUrl = f.kiwiLink || f.jetradarLink || f.bookingLink || '#';
+      const bookLabel = f.kiwiLink ? 'Book on Kiwi.com →' : (f.jetradarLink ? 'See flights →' : 'Search Google Flights →');
       html += `<div class="flt-card">
   <div class="flt-card-top"><span class="flt-route">${_esc(route)}</span><span class="flt-price">${price}</span></div>
   <div class="flt-meta">
@@ -6750,7 +6770,7 @@ async function searchFlights() {
     <span>· ${stops}</span>
   </div>
   <div class="flt-meta"><span>✈ ${_esc(airline)}</span></div>
-  ${_fltBookBtn(bookUrl, bookLabel)}
+  ${_fltBookRow(bookUrl, bookLabel, f.aviasalesLink)}
 </div>`;
     }
     // Price calendar link

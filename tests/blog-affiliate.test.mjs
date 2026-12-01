@@ -33,3 +33,22 @@ test('blog hotel links: covered cities use tracked Klook hotel pages, no dead Ho
   }
   assert.ok(klookHotels >= 70, `expected 70+ Klook hotel links, got ${klookHotels}`);
 });
+
+test('blog flight links are tracked Kiwi links (campaign 111) with a city slug, never a plain kiwi.com search', () => {
+  const files = [...readdirSync('blog').filter(f => f.endsWith('.html')).map(f => `blog/${f}`), 'docs/blog-post-template.html'];
+  let kiwi = 0;
+  for (const f of files) {
+    const s = readFileSync(f, 'utf8');
+    assert.ok(!/href="https?:\/\/(www\.)?kiwi\.com/i.test(s), `${f} has an untracked kiwi.com link`);
+    for (const m of s.matchAll(/href="(https:\/\/tp\.media\/r\?campaign_id=111[^"]*)"/g)) {
+      const u = new URL(m[1].replace(/&amp;/g, '&'));
+      assert.equal(u.searchParams.get('p'), '4136', `${f} Kiwi link has wrong p`);
+      assert.equal(u.searchParams.get('marker'), '729092');
+      assert.equal(u.searchParams.get('trs'), '529721');
+      const dest = new URL(u.searchParams.get('u'));
+      assert.match(dest.pathname, /^\/en\/search\/results\/(-|[a-z-]+)\/[a-z]+(-[a-z]+)+$/, `${f} Kiwi path must use city slugs: ${dest.pathname}`);
+      kiwi++;
+    }
+  }
+  assert.ok(kiwi >= 18, `expected 18+ tracked Kiwi links, got ${kiwi}`);
+});

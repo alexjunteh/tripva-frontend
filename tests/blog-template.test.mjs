@@ -18,12 +18,20 @@ test('529721 is used only as the Travelpayouts project number (trs), never as a 
   assert.ok(!/(marker|aff_id|a_aid|partner_id)=(?!729092)\d+/.test(tpl), 'a partner parameter is not 729092');
 });
 
-test('every tracked link is a valid Klook link through Travelpayouts with partner 729092', () => {
+test('every tracked link is a valid Klook (or Kiwi flights) link through Travelpayouts with partner 729092', () => {
   const tracked = hrefs.filter(h => h.startsWith('https://tp.media/'));
   assert.ok(tracked.length >= 4, `expected hotel, tour and combined examples, got ${tracked.length}`);
-  let hotel = 0, search = 0;
+  let hotel = 0, search = 0, flights = 0;
   for (const h of tracked) {
     const u = new URL(h);
+    if (u.searchParams.get('campaign_id') === '111') {
+      assert.equal(u.searchParams.get('p'), '4136', h);
+      assert.equal(u.searchParams.get('marker'), '729092', h);
+      assert.equal(u.searchParams.get('trs'), '529721', h);
+      assert.equal(new URL(u.searchParams.get('u')).hostname, 'www.kiwi.com', h);
+      flights++;
+      continue;
+    }
     assert.equal(u.searchParams.get('campaign_id'), '137', h);
     assert.equal(u.searchParams.get('marker'), '729092', h);
     assert.equal(u.searchParams.get('trs'), '529721', h);
@@ -34,7 +42,7 @@ test('every tracked link is a valid Klook link through Travelpayouts with partne
     else if (dest.pathname === '/en-US/search/result/' && dest.searchParams.get('query')) search++;
     else assert.fail(`not a Klook hotel page or search: ${h}`);
   }
-  assert.ok(hotel >= 1 && search >= 1, `need hotel and tour examples (hotel=${hotel}, search=${search})`);
+  assert.ok(hotel >= 1 && search >= 1 && flights >= 1, `need hotel, tour and Kiwi flight examples (hotel=${hotel}, search=${search}, flights=${flights})`);
 });
 
 test('the city table lists 24 Klook hotel paths in the hotel-page form', () => {

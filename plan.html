@@ -1736,7 +1736,10 @@ async function searchFlights() {
         const arrIata     = esc(f.arrival?.iata   || to);
         const safePrice   = esc(String(f.price ?? '?'));
         const safeCurr    = esc(f.currency || 'USD');
-        const safeJetradar  = /^https:\/\//.test(f.jetradarLink)   ? f.jetradarLink   : (f.bookingLink || '#');
+        // Tracked Kiwi is the main booking link; tracked Aviasales is the compare link.
+        const mainLink      = f.kiwiLink || f.jetradarLink || f.bookingLink || '';
+        const safeMain      = /^https:\/\//.test(mainLink) ? mainLink : '#';
+        const mainLabel     = f.kiwiLink ? 'Book on Kiwi' : 'Book';
         const safeAviasales = /^https:\/\//.test(f.aviasalesLink)  ? f.aviasalesLink  : '#';
         const depTime = f.departure?.time ? f.departure.time.slice(11,16) : '—';
         const arrTime = f.arrival?.time   ? f.arrival.time.slice(11,16)   : '—';
@@ -1763,13 +1766,13 @@ async function searchFlights() {
               style="flex:1;padding:11px;background:#7c6af7;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">
               Select ✓
             </button>
-            <a href="${safeJetradar}" target="_blank" rel="noopener"
-              style="padding:11px 14px;background:rgba(255,255,255,.07);border:none;border-radius:10px;font-size:13px;color:rgba(255,255,255,.7);text-decoration:none;display:flex;align-items:center">
-              Jetradar
+            <a href="${safeMain}" target="_blank" rel="noopener sponsored"
+              style="padding:11px 14px;background:rgba(255,255,255,.14);border:none;border-radius:10px;font-size:13px;font-weight:700;color:#fff;text-decoration:none;display:flex;align-items:center">
+              ${mainLabel}
             </a>
-            ${safeAviasales !== '#' ? `<a href="${safeAviasales}" target="_blank" rel="noopener"
+            ${safeAviasales !== '#' && safeAviasales !== safeMain ? `<a href="${safeAviasales}" target="_blank" rel="noopener sponsored" title="Compare prices on Aviasales"
               style="padding:11px 14px;background:rgba(255,255,255,.07);border:none;border-radius:10px;font-size:13px;color:rgba(255,255,255,.7);text-decoration:none;display:flex;align-items:center">
-              Aviasales
+              Compare
             </a>` : ''}
           </div>
         </div>`;
@@ -1794,7 +1797,7 @@ function selectFlight(index) {
     departureTime: f.departure?.time ? f.departure.time.slice(11,16) : null,
     arrivalTime:   f.arrival?.time   ? f.arrival.time.slice(11,16)   : null,
     summary:       `${(f.airlines||[]).join('/')} ${f.departure?.iata||''}→${f.arrival?.iata||''} ${f.currency || 'USD'} ${f.price ?? ''}`.trim(),
-    bookingUrl:    f.jetradarLink || f.bookingLink || '',
+    bookingUrl:    f.kiwiLink || f.jetradarLink || f.bookingLink || '',
   };
   _bookingAnchors.push(anchor);
   _renderBookingAnchorCards();
