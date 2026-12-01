@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<title>Import your itinerary — Tripva</title>
+<link rel="canonical" href="https://tripva.app/import">
+<meta name="description" content="Already have a plan? Paste it from Google Docs, Notes or your travel agent's PDF. Tripva turns it into a visual day-by-day trip with photos and a map, and adds nothing you didn't write.">
+<meta property="og:title" content="Import your itinerary — Tripva">
+<meta property="og:description" content="Paste your own plan. Get day cards, photos and a map. Nothing added that you didn't write.">
+<meta property="og:image" content="https://tripva.app/og-image.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#0a0a12;--surface:#13131a;--surface2:#1c1c28;--border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.14);--text:rgba(255,255,255,.92);--text2:rgba(255,255,255,.7);--muted:rgba(255,255,255,.45);--purple:#7c6af7;--purple-light:#a78bfa;--green:#34d399;--amber:#f59e0b;--red:#f87171}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background-color:#0a0a12;background-image:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(124,106,247,.12),transparent);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI','Segoe UI Emoji','Apple Color Emoji',sans-serif;min-height:100vh}
+nav{position:sticky;top:0;z-index:100;padding:0 20px;height:56px;display:flex;align-items:center;justify-content:space-between;background:rgba(10,10,15,.95);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.nav-logo{display:flex;align-items:center;width:108px;height:40px}.nav-logo img{display:block;width:100%;height:auto}
+.nav-link{font-size:13px;color:rgba(255,255,255,.5);text-decoration:none;font-weight:600}
+.wrap{max-width:600px;margin:0 auto;padding:28px 20px 60px}@media(min-width:640px){.wrap{padding:48px 20px 80px}}
+.page-title{font-size:clamp(26px,5vw,36px);font-weight:900;letter-spacing:-.8px;margin-bottom:8px;line-height:1.1}
+.page-sub{font-size:15px;color:var(--text2);line-height:1.5;margin-bottom:18px}
+.promise{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
+.promise span{font-size:12px;font-weight:700;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:6px 10px}
+.form-label{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.form-label button{font-size:12px;letter-spacing:0;text-transform:none;font-weight:700;color:var(--purple-light);background:none;border:none;cursor:pointer;font-family:inherit;padding:4px 0}
+.form-input{width:100%;background:#1a1a28;border:1.5px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;font-size:16px;color:#fff;outline:none;font-family:inherit;-webkit-appearance:none;appearance:none;transition:border-color .2s,box-shadow .2s}
+.form-input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(149,184,255,.1)}
+.form-input::placeholder{color:rgba(255,255,255,.38)}
+textarea.form-input{min-height:260px;resize:vertical;line-height:1.5;font-size:15px}
+@media(min-width:640px){textarea.form-input{min-height:320px}}
+input[type="date"].form-input{color-scheme:dark}
+.row{display:flex;gap:10px;align-items:center;margin:10px 0 18px;flex-wrap:wrap}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:12px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.count{font-size:12px;color:var(--muted);margin-left:auto}
+.field{margin-bottom:18px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.go{width:100%;background:linear-gradient(135deg,#7c6af7,#6d5ee0);border:none;border-radius:16px;padding:18px;font-size:17px;font-weight:900;color:#fff;cursor:pointer;box-shadow:0 4px 20px rgba(124,106,247,.25);font-family:inherit}
+.go:disabled{opacity:.6;cursor:default}
+.status{display:none;margin-top:16px;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.5;border:1px solid var(--border2);background:var(--surface)}
+.status.show{display:block}
+.status.err{border-color:rgba(248,113,113,.4);color:#fecaca}
+.status.ok{border-color:rgba(52,211,153,.35)}
+.status ul{margin:8px 0 0 18px;color:var(--text2)}
+.status .go{margin-top:12px}
+.bar{height:4px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:8%;background:linear-gradient(90deg,#7c6af7,#a78bfa);transition:width .8s ease}
+.alt{margin-top:26px;text-align:center;font-size:14px;color:var(--muted)}
+.alt a{color:var(--purple-light);font-weight:700;text-decoration:none}
+</style>
+<script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>
+<script defer src="/assets/utm.js"></script>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="/" aria-label="Tripva home"><img src="assets/brand/tripva-nav-logo-dark.png" width="180" height="67" alt="Tripva"></a>
+  <a class="nav-link" href="/plan">Plan with AI instead</a>
+</nav>
+
+<div class="wrap">
+  <h1 class="page-title">Already have a plan? 🗺️</h1>
+  <p class="page-sub">Paste it from Google Docs, Notes, an email or your travel agent's PDF. Tripva turns it into a day-by-day trip with photos and a map.</p>
+  <div class="promise"><span>✓ Keeps every day and stop</span><span>✓ Adds nothing you didn't write</span><span>✓ Free</span></div>
+
+  <div class="field">
+    <label class="form-label" for="itText">Your itinerary <button type="button" id="exampleBtn">Try an example</button></label>
+    <textarea id="itText" class="form-input" placeholder="Day 1 – Tokyo&#10;- Land Haneda, drop bags at the hotel&#10;- 13:00 Tsukiji Outer Market&#10;- teamLab Planets&#10;&#10;Day 2 – Tokyo&#10;- Sensoji early&#10;- Akihabara&#10;…"></textarea>
+    <div class="row">
+      <button type="button" class="btn-ghost" id="pdfBtn">📄 Upload a PDF</button>
+      <input type="file" id="pdfInput" accept="application/pdf" hidden>
+      <span class="count" id="count">0 / 20,000</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="itStart">Trip start date (optional)</label>
+    <input type="date" id="itStart" class="form-input">
+    <div class="hint">Only needed if your plan has no dates. It sets the dates on each day.</div>
+  </div>
+
+  <button class="go" id="goBtn" type="button">Turn it into my trip ✨</button>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <p class="alt">No plan yet? <a href="/plan">Let Tripva plan it for you →</a></p>
+</div>
+
+<script>
+const BACKEND = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('backend')) || 'https://tripai-backend.vercel.app';
+const MAX = 20000;
+const $ = (id) => document.getElementById(id);
+const EXAMPLE = `Lisbon long weekend with Sam
+
+Thu
+- land ~11, uber to the airbnb in Alfama
+- Pasteis de Belem (the original one in Belem)
+- Jeronimos Monastery + Belem Tower
+- sunset at Miradouro da Senhora do Monte
+
+Fri
+- tram 28 early (before 9)
+- Castelo de Sao Jorge
+- lunch at Time Out Market
+- LX Factory + Ler Devagar bookshop
+- dinner: Ramiro (seafood, no booking)
+
+Sat - Sintra day
+- train from Rossio
+- Pena Palace (tickets 10am)
+- Quinta da Regaleira
+
+Sun
+- flight home 14:20`;
+
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  try { const s = JSON.parse(localStorage.getItem('tripva_session') || 'null'); if (s && s.access_token) h.Authorization = 'Bearer ' + s.access_token; } catch (e) {}
+  return h;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function setStatus(html, cls) { const el = $('status'); el.className = 'status show ' + (cls || ''); el.innerHTML = html; const r = el.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function updateCount() {
+  const n = $('itText').value.length;
+  $('count').textContent = n.toLocaleString('en-US') + ' / 20,000';
+  $('count').style.color = n > MAX ? 'var(--red)' : '';
+}
+
+$('itText').addEventListener('input', updateCount);
+$('exampleBtn').addEventListener('click', () => { $('itText').value = EXAMPLE; updateCount(); $('itText').focus(); });
+$('pdfBtn').addEventListener('click', () => $('pdfInput').click());
+$('pdfInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  setStatus('Reading your PDF…');
+  try {
+    if (!window.pdfjsLib) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js';
+        s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
+      });
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    }
+    const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    let text = '';
+    for (let i = 1; i <= Math.min(pdf.numPages, 15); i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      let line = '';
+      let lastY = null;
+      for (const it of content.items) {
+        const y = it.transform ? it.transform[5] : null;
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) { text += line.trim() + '\n'; line = ''; }
+        line += it.str + ' ';
+        lastY = y;
+      }
+      text += line.trim() + '\n\n';
+    }
+    if (text.trim().length < 40) { setStatus("We couldn't read text in that PDF (it may be a scanned image). Copy the text and paste it instead.", 'err'); return; }
+    $('itText').value = text.trim().slice(0, MAX);
+    updateCount();
+    setStatus('✓ PDF read. Check the text, then tap “Turn it into my trip”.', 'ok');
+  } catch (err) {
+    setStatus("We couldn't open that PDF. Copy the text and paste it instead.", 'err');
+  } finally { e.target.value = ''; }
+});
+
+let busy = false;
+$('goBtn').addEventListener('click', async () => {
+  if (busy) return;
+  const text = $('itText').value.trim();
+  if (text.length < 40) { setStatus('Paste your itinerary first: a few lines with your days and places.', 'err'); $('itText').focus(); return; }
+  if (text.length > MAX) { setStatus('That is longer than 20,000 characters. Paste one trip at a time.', 'err'); return; }
+  busy = true;
+  $('goBtn').disabled = true;
+  $('goBtn').textContent = 'Reading your days…';
+  setStatus('Reading your plan and laying out each day. This usually takes about 10 seconds.<div class="bar"><i id="barFill"></i></div>');
+  let pct = 8;
+  const tick = setInterval(() => { pct = Math.min(92, pct + (92 - pct) * 0.12); const b = $('barFill'); if (b) b.style.width = pct + '%'; }, 700);
+  try {
+    const r = await fetch(BACKEND + '/api/parse-booking', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ mode: 'itinerary', text, startDate: $('itStart').value || undefined, utm: (window.TripvaUtm && TripvaUtm.get()) || undefined }),
+      signal: AbortSignal.timeout(110000),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 429) {
+      const wait = data.resetAt ? Math.max(5, Math.ceil((new Date(data.resetAt) - Date.now()) / 1000)) : 60;
+      throw new Error(`Too many tries in a minute. Try again in about ${wait} seconds.`);
+    }
+    if (!r.ok) throw new Error(data.error || 'Import failed, please try again');
+    const rp = data.rawPlan;
+    if (!rp || !Array.isArray(rp.days) || !rp.days.length) throw new Error('We could not find a day-by-day plan in that text');
+    const rep = data._import || {};
+    localStorage.setItem('tripva_plan', JSON.stringify(rp));
+    localStorage.removeItem('tripva_plan_draft');
+    try { if (window.plausible) plausible('Itinerary Imported', { props: { days: rp.days.length } }); } catch (e) {}
+    const left = [].concat(rep.unclear || [], (rep.dropped || []).map(d => d.source || d.title)).filter(Boolean);
+    const summary = `<strong>✓ ${rp.days.length} day${rp.days.length > 1 ? 's' : ''} · ${rep.stops || 0} stops found</strong>`;
+    if (left.length) {
+      setStatus(summary + `<div style="margin-top:6px">We left out ${left.length} line${left.length > 1 ? 's' : ''} we couldn't place on a day. You can add ${left.length > 1 ? 'them' : 'it'} on the trip page:</div><ul>${left.slice(0, 8).map(l => '<li>' + esc(l) + '</li>').join('')}</ul><button class="go" type="button" onclick="location.href='/trip.html'">Open my trip →</button>`, 'ok');
+    } else {
+      setStatus(summary + '<div style="margin-top:6px">Opening your trip…</div>', 'ok');
+      setTimeout(() => { location.href = '/trip.html'; }, 900);
+    }
+  } catch (err) {
+    const msg = err && err.name === 'TimeoutError' ? 'That took too long. Try again, or paste a shorter part of the plan.' : (err && err.message) || 'Import failed, please try again';
+    setStatus(esc(msg), 'err');
+  } finally {
+    clearInterval(tick);
+    busy = false;
+    $('goBtn').disabled = false;
+    $('goBtn').textContent = 'Turn it into my trip ✨';
+  }
+});
+updateCount();
+</script>
+</body>
+</html>
