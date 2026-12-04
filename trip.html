@@ -8035,8 +8035,9 @@ function sendTripMagicLink(){
   });
 }
 
-// Check for auth callback
-(function(){
+// Check for auth callback: on load (Google / email link return) and on a
+// same-page hash change (a link opened in the tab already showing this trip).
+function handleAuthHash(){
   var hash = window.location.hash;
   if(hash && hash.includes('access_token=')){
     var params = new URLSearchParams(hash.slice(1));
@@ -8060,7 +8061,9 @@ function sendTripMagicLink(){
       waited += 250; setTimeout(saveWhenLoaded, 250);
     })();
   }
-})();
+}
+handleAuthHash();
+window.addEventListener('hashchange', handleAuthHash);
 try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 'object' && CITY_IMGS) ? Object.keys(CITY_IMGS).length : 'is-' + typeof CITY_IMGS; } catch(e) { try { window.__endErr = e.message; } catch(e){} }
 
 </script>

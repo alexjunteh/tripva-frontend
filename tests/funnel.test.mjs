@@ -111,6 +111,8 @@ test('trip page: one save sheet with Google first, every step tracked, link retu
     assert.match(trip, new RegExp(`TripvaFunnel\\.track\\('${step}'`), step);
   }
   assert.match(trip, /shouldAskSave\(/);
+  // the sign-in return is handled on load and on a same-page hash change
+  assert.match(trip, /handleAuthHash\(\);\s*window\.addEventListener\('hashchange', handleAuthHash\)/);
   // the magic link comes back to this exact trip, not the home page
   assert.match(trip, /user\/magic-link[\s\S]{0,400}redirectTo: location\.href/);
   // "sent" only when the server said so
