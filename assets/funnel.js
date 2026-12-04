@@ -101,12 +101,41 @@
   // The "Save this trip" ask: after a freshly generated trip, signed out, not
   // dismissed. Never before the trip, never twice.
   function shouldAskSave(s) {
-    return !!(s && s.isNewTrip && !s.signedIn && !s.dismissed);
+    return !!(s && s.isNewTrip && !s.signedIn && !s.dismissed && !s.isDemo);
+  }
+
+  // The planner marks the trip it just made (sessionStorage tripva_new_trip):
+  // its ?id=, or 'local' for a trip that only lives in this browser.
+  function newTripKey(url) {
+    try {
+      var m = /[?&]id=([^&#]+)/.exec(String(url || ''));
+      return m ? decodeURIComponent(m[1]) : 'local';
+    } catch (e) { return 'local'; }
+  }
+  // Only that trip gets the ask, not a friend's link opened later in the tab.
+  function isThisNewTrip(flag, tripId) {
+    return !!flag && flag === (tripId || 'local');
+  }
+
+  // Before Google sign-in the trip page stores { url, ts } (tripva_return_trip).
+  // If the sign-in lands elsewhere (Supabase falls back to site_url when the trip
+  // URL is not allow-listed), go back to that trip: same origin, a trip page,
+  // started within the last 30 minutes. Anything else gives null.
+  function returnTripUrl(raw, now, origin) {
+    try {
+      var r = JSON.parse(raw);
+      if (!r || typeof r.url !== 'string' || typeof r.ts !== 'number') return null;
+      if (now - r.ts > 30 * 60 * 1000 || now < r.ts - 60000) return null;
+      var u = new URL(r.url);
+      if (u.origin !== origin || !/^\/trip(\.html)?$/.test(u.pathname)) return null;
+      return u.origin + u.pathname + u.search;
+    } catch (e) { return null; }
   }
 
   var api = {
     ANON_KEY: ANON_KEY, STEPS: STEPS, EMAIL_SIGNIN: EMAIL_SIGNIN,
-    anonId: anonId, eventBody: eventBody, track: track, trackOnce: trackOnce, shouldAskSave: shouldAskSave
+    anonId: anonId, eventBody: eventBody, track: track, trackOnce: trackOnce, shouldAskSave: shouldAskSave,
+    newTripKey: newTripKey, isThisNewTrip: isThisNewTrip, returnTripUrl: returnTripUrl
   };
 
   // Browser: count the landing, and the planner when this is the planner.

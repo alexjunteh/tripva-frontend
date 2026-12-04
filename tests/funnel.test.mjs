@@ -80,6 +80,31 @@ test('the save ask shows only after a new trip, signed out, not dismissed', () =
   assert.equal(F.shouldAskSave({ isNewTrip: true, signedIn: false, dismissed: true }), false);
 });
 
+test('the ask belongs to the trip that was just generated, never a demo or someone else\'s trip', () => {
+  assert.equal(F.newTripKey('https://tripva.app/trip?id=abc123'), 'abc123');
+  assert.equal(F.newTripKey('/trip.html'), 'local');
+  assert.equal(F.newTripKey(''), 'local');
+  assert.equal(F.isThisNewTrip('abc123', 'abc123'), true);
+  assert.equal(F.isThisNewTrip('abc123', 'other'), false, 'a friend\'s shared trip opened later in the tab');
+  assert.equal(F.isThisNewTrip('local', null), true);
+  assert.equal(F.isThisNewTrip(null, 'abc123'), false);
+  assert.equal(F.isThisNewTrip('1733300000000', 'abc123'), false, 'old timestamp flags never match');
+  assert.equal(F.shouldAskSave({ isNewTrip: true, signedIn: false, dismissed: false, isDemo: true }), false);
+});
+
+test('a sign-in that lands on the home page goes back to the trip it started from', () => {
+  const now = 1_000_000_000;
+  const o = 'https://tripva.app';
+  const rec = url => JSON.stringify({ url, ts: now - 60_000 });
+  assert.equal(F.returnTripUrl(rec(o + '/trip?id=abc'), now, o), o + '/trip?id=abc');
+  assert.equal(F.returnTripUrl(rec(o + '/trip.html'), now, o), o + '/trip.html');
+  assert.equal(F.returnTripUrl(JSON.stringify({ url: o + '/trip?id=abc', ts: now - 31 * 60_000 }), now, o), null, 'stale');
+  assert.equal(F.returnTripUrl(rec('https://evil.example/trip?id=abc'), now, o), null, 'other origin');
+  assert.equal(F.returnTripUrl(rec(o + '/mytrips'), now, o), null, 'not a trip page');
+  assert.equal(F.returnTripUrl('not json', now, o), null);
+  assert.equal(F.returnTripUrl(null, now, o), null);
+});
+
 test('email sign-in stays off until custom SMTP can deliver to real visitors', () => {
   assert.equal(F.EMAIL_SIGNIN, false);
 });
@@ -121,5 +146,24 @@ test('trip page: one save sheet with Google first, every step tracked, link retu
 
 test('home page forwards a sign-in link token to My Trips instead of dropping it', () => {
   const home = readFileSync('index.html', 'utf8');
-  assert.match(home, /access_token=[\s\S]{0,200}location\.replace\('\/mytrips\.html' \+ location\.hash\)/);
+  assert.match(home, /access_token=[\s\S]{0,1000}location\.replace\('\/mytrips\.html' \+ location\.hash\)/);
+  // ...unless the sign-in started on a trip page: then back to that trip (Supabase falls back to site_url
+  // when the trip URL is not in its redirect allowlist)
+  assert.match(home, /tripva_return_trip[\s\S]{0,400}location\.replace\(/);
+});
+
+test('trip page: the ask is tied to this trip, waits for open modals, and the Google start remembers the trip', () => {
+  const trip = readFileSync('trip.html', 'utf8');
+  const plan = readFileSync('plan.html', 'utf8');
+  assert.match(plan, /sessionStorage\.setItem\('tripva_new_trip', \(window\.TripvaFunnel && TripvaFunnel\.newTripKey\(_shareUrl\)\)/);
+  assert.match(trip, /isThisNewTrip\(/);
+  assert.match(trip, /isDemo: isDemo\(\)/);
+  assert.match(trip, /function modalOpen\(/);
+  assert.match(trip, /body\.fab-suppressed \.save-chip\{display:none\}/);
+  assert.match(trip, /localStorage\.setItem\('tripva_return_trip'/);
+  // the in-page planner counts too
+  assert.match(trip, /api\/plan\?stream=true[\s\S]{0,800}anon_id:/);
+  assert.match(trip, /tripva_new_trip', 'local'/);
+  // Google unavailable must not point at the hidden email field
+  assert.doesNotMatch(trip, /use magic link'\)\);\s*var em = document\.getElementById\('tripAuthEmail'\); if \(em\) em\.focus\(\);/);
 });

@@ -61,7 +61,16 @@
 // A sign-in link that lands on the home page (an old link, or Supabase's
 // fallback when the return address is not allowed) carries the session in the
 // hash. Hand it to My Trips, which reads it, instead of dropping it.
-(function(){ try { if (/access_token=/.test(location.hash)) location.replace('/mytrips.html' + location.hash); } catch(e) {} })();
+(function(){ try { if (/access_token=/.test(location.hash)) {
+  // A Google sign-in started on a trip page comes back to that trip (Supabase sends it here when the
+  // trip URL is not in its redirect allowlist). Same rule as TripvaFunnel.returnTripUrl.
+  var back = null;
+  try { var r = JSON.parse(localStorage.getItem('tripva_return_trip')); var u = r && new URL(r.url);
+    if (u && u.origin === location.origin && /^\/trip(\.html)?$/.test(u.pathname) && Date.now() - r.ts < 1800000 && Date.now() > r.ts - 60000) back = u.origin + u.pathname + u.search;
+  } catch(e) {}
+  if (back) { location.replace(back + location.hash); return; }
+  location.replace('/mytrips.html' + location.hash);
+} } catch(e) {} })();
 </script>
 <link rel="preconnect" href="https://tripai-backend.vercel.app">
 <script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>

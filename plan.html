@@ -2662,7 +2662,7 @@ async function openGeneratedTrip() {
     // No wall before value: open the finished trip straight away. The trip
     // page offers "Save this trip" once the visitor has seen it
     // (TripvaFunnel.shouldAskSave), and keeps the trip through sign-in.
-    try { sessionStorage.setItem('tripva_new_trip', String(Date.now())); } catch(e) {}
+    try { sessionStorage.setItem('tripva_new_trip', (window.TripvaFunnel && TripvaFunnel.newTripKey(_shareUrl)) || 'local'); } catch(e) {}
     window.location.href = _shareUrl || '/trip.html';
   }
 }

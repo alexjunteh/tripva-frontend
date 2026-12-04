@@ -6871,6 +6871,7 @@ async function submitPlan() {
   let _planAbort, _planWarn, _planWarn2;
   try {
     updateProgress('Thinking…', 'Claude is designing your route');
+    withFunnel(function(F){ F.track('trip_started', { detail: 'in_page' }); });
     // Timeout: warn at 45s, abort at 150s
     _planAbort = setTimeout(() => _planCtrl.abort(), 150000);
     _planWarn = setTimeout(() => updateProgress(null, '⏳ Still working — complex trips take a bit longer…'), 45000);
@@ -6879,7 +6880,7 @@ async function submitPlan() {
       method: 'POST',
       headers: tripvaAuthHeaders({ 'Content-Type': 'application/json' }),
       signal: _planCtrl.signal,
-      body: JSON.stringify({ utm: (window.TripvaUtm && TripvaUtm.get()) || undefined, destination: dest, startDate: start, endDate: end, travelers: plannerTravellers, budget, style, interests, homeCity: home, transportModes })
+      body: JSON.stringify({ utm: (window.TripvaUtm && TripvaUtm.get()) || undefined, anon_id: (window.TripvaFunnel && TripvaFunnel.anonId()) || undefined, destination: dest, startDate: start, endDate: end, travelers: plannerTravellers, budget, style, interests, homeCity: home, transportModes })
     });
 
     if (!resp.ok) {
@@ -6945,6 +6946,9 @@ async function submitPlan() {
     updateProgress('🎉 Done!', 'Loading your dashboard…');
     localStorage.setItem('tripva_plan', JSON.stringify(tripState.rawPlan));
     plan = tripState.rawPlan;
+    // A new trip made right here: it gets the same one "Save this trip" ask.
+    try { sessionStorage.setItem('tripva_new_trip', 'local'); sessionStorage.removeItem('tripva_save_dismissed'); } catch(e) {}
+    if (!new URLSearchParams(location.search).get('id')) setTimeout(function(){ if (window.tripvaFirstAsk) tripvaFirstAsk(); }, 1200);
     // Sync planner transport selection to Tickets tab
     const _primaryTransport = transportModes[0] === 'drive' ? 'car' : transportModes[0];
     setTimeout(() => {
@@ -7777,8 +7781,10 @@ var TRIPVA_BACKEND = 'https://tripai-backend.vercel.app';
 // funnel calls now if it is there, else as soon as the page has parsed.
 function withFunnel(fn){
   function go(){ try { if (window.TripvaFunnel) fn(window.TripvaFunnel); } catch(e) {} }
-  if (window.TripvaFunnel || document.readyState !== 'loading') go();
-  else document.addEventListener('DOMContentLoaded', go);
+  // funnel.js is deferred: it runs after parsing, before DOMContentLoaded.
+  if (window.TripvaFunnel || document.readyState === 'complete') go();
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else window.addEventListener('load', go);
 }
 
 function getTripvaSession(){
@@ -7980,6 +7986,8 @@ function startTripOAuth(provider){
   // Preserve the trip URL so after OAuth we come back to this exact trip,
   // not mytrips.
   var returnTo = location.origin + location.pathname + location.search;
+  // If Supabase sends the visitor to the home page instead, index.html brings them back here.
+  try { localStorage.setItem('tripva_return_trip', JSON.stringify({ url: returnTo, ts: Date.now() })); } catch(e) {}
   fetch(TRIPVA_BACKEND + '/api/user/oauth', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -7990,8 +7998,9 @@ function startTripOAuth(provider){
     var d = res.body;
     if (res.status === 503 && d.error === 'provider_not_enabled') {
       restore();
-      if (typeof showToast === 'function') showToast('⚠️ ' + (d.message || 'Fast login not ready — use magic link'));
-      var em = document.getElementById('tripAuthEmail'); if (em) em.focus();
+      var emailOn = !!(window.TripvaFunnel && TripvaFunnel.EMAIL_SIGNIN);
+      if (typeof showToast === 'function') showToast(emailOn ? '⚠️ ' + (d.message || 'Google sign-in is not ready, use email') : '⚠️ Google sign-in is unavailable right now. Please try again later.');
+      if (emailOn) { var em = document.getElementById('tripAuthEmail'); if (em) em.focus(); }
       return;
     }
     if (d.error) {
@@ -8049,6 +8058,7 @@ function handleAuthHash(){
     localStorage.setItem('tripva_session', JSON.stringify(session));
     try { if (window.TripvaUtm) TripvaUtm.sync(session); } catch (e) {}
     history.replaceState(null,'',location.pathname+location.search);
+    try { localStorage.removeItem('tripva_return_trip'); } catch(e) {}
     var method = 'link';
     try { method = sessionStorage.getItem('tripva_signup_method') || 'link'; sessionStorage.removeItem('tripva_signup_method'); } catch(e) {}
     withFunnel(function(){ TripvaFunnel.track('signed_in', { detail: method, trip_id: new URLSearchParams(location.search).get('id') }); });
@@ -8202,7 +8212,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
      only when the visitor shares or exports. Google first; email only once it
      can really deliver (TripvaFunnel.EMAIL_SIGNIN). -->
 <style>
-.save-sheet{position:fixed;left:50%;bottom:calc(var(--nav-h,64px) + var(--safe-b,0px) + 12px);width:calc(100% - 24px);max-width:420px;z-index:650;background:#1a1624;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 18px 12px;box-shadow:0 18px 48px rgba(0,0,0,.55);color:#f5f0e8;font-family:'DM Sans',sans-serif;transform:translate(-50%,calc(100% + 120px));transition:transform .35s ease-out;visibility:hidden}
+.save-sheet{position:fixed;left:50%;bottom:calc(var(--nav-h,64px) + var(--safe-b,0px) + 12px);width:calc(100% - 24px);max-width:420px;z-index:590;background:#1a1624;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 18px 12px;box-shadow:0 18px 48px rgba(0,0,0,.55);color:#f5f0e8;font-family:'DM Sans',sans-serif;transform:translate(-50%,calc(100% + 120px));transition:transform .35s ease-out;visibility:hidden}
 .save-sheet.open{transform:translate(-50%,0);visibility:visible}
 .save-sheet .ss-x{position:absolute;right:10px;top:8px;background:none;border:none;color:#a89e96;font-size:22px;cursor:pointer;min-width:44px;min-height:44px}
 .save-sheet .ss-title{font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:600;margin:0 40px 4px 0}
@@ -8213,6 +8223,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
 .save-sheet .ss-link{background:none;border:none;color:#a89e96;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;font-family:'DM Sans',sans-serif}
 .save-chip{position:fixed;left:16px;bottom:calc(var(--nav-h,64px) + var(--safe-b,0px) + 28px);z-index:499;display:none;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:rgba(26,22,36,.96);color:#f5f0e8;font-size:14px;font-weight:700;font-family:'DM Sans',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer}
 .save-chip.show{display:flex}
+body.fab-suppressed .save-chip{display:none}
 @media (min-width:1024px){
   .save-sheet{left:auto;right:28px;bottom:28px;transform:translateY(calc(100% + 60px))}
   .save-sheet.open{transform:translateY(0)}
@@ -8238,6 +8249,13 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
   function signedIn(){ try { var s = JSON.parse(localStorage.getItem('tripva_session') || 'null'); return !!(s && s.access_token); } catch(e) { return false; } }
   function ss(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch(e) { return null; } }
   function tripId(){ return new URLSearchParams(location.search).get('id'); }
+  function isNew(){ return !!(window.TripvaFunnel ? TripvaFunnel.isThisNewTrip(ss('tripva_new_trip'), tripId()) : false); }
+  // Never pop the ask over something the visitor is doing.
+  function modalOpen(){
+    if (document.body.classList.contains('fab-suppressed')) return true;
+    if (document.querySelector('.modal-overlay.open, .planner-overlay.open, .pack-modal.open')) return true;
+    return ['tripAuthModal', 'proUpgradeModal'].some(function(id){ var m = document.getElementById(id); return m && m.style.display && m.style.display !== 'none'; });
+  }
   function isDemo(){ var rp = (typeof plan !== 'undefined' && plan) ? (plan.rawPlan || plan) : null; return !!(new URLSearchParams(location.search).get('demo') || (rp && rp.trip && rp.trip.isDemo)); }
   var SUBS = {
     first: 'Keep it in My Trips, free. Open it on any device and pick up where you left off. No password.',
@@ -8264,7 +8282,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
   window.dismissSaveSheet = function(){
     closeSaveSheet();
     ss('tripva_save_dismissed', '1');
-    if (ss('tripva_new_trip') && !signedIn()) document.getElementById('saveChip').classList.add('show');
+    if (isNew() && !signedIn() && !isDemo()) document.getElementById('saveChip').classList.add('show');
   };
   window.saveSheetGoogle = function(where){
     withFunnel(function(){ TripvaFunnel.track('signup_started', { detail: 'google', trip_id: tripId() }); });
@@ -8289,16 +8307,20 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
     (function waitForTrip(){
       var rp = (typeof plan !== 'undefined' && plan) ? (plan.rawPlan || plan) : null;
       if (rp && rp.days && rp.days.length) {
-        setTimeout(function(){
-          var ask = window.TripvaFunnel && TripvaFunnel.shouldAskSave({ isNewTrip: !!ss('tripva_new_trip'), signedIn: signedIn(), dismissed: !!ss('tripva_save_dismissed') });
-          if (ask) openSaveSheet('first');
-          else if (ss('tripva_new_trip') && !signedIn()) document.getElementById('saveChip').classList.add('show');
+        var tries = 0;
+        setTimeout(function decide(){
+          if (!window.TripvaFunnel) { if (++tries < 20) setTimeout(decide, 500); return; }
+          var state = { isNewTrip: isNew(), signedIn: signedIn(), dismissed: !!ss('tripva_save_dismissed'), isDemo: isDemo() };
+          if (TripvaFunnel.shouldAskSave(state) && modalOpen()) { if (++tries < 40) setTimeout(decide, 1500); return; }
+          if (TripvaFunnel.shouldAskSave(state)) openSaveSheet('first');
+          else if (state.isNewTrip && !state.signedIn && !state.isDemo) document.getElementById('saveChip').classList.add('show');
         }, 5000);
         return;
       }
       if ((waited += 300) < 30000) setTimeout(waitForTrip, 300);
     })();
   }
+  window.tripvaFirstAsk = firstAsk; // the planner built into this page calls it after a new trip
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', firstAsk); else firstAsk();
 })();
 </script>
