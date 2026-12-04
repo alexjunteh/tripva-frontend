@@ -57,9 +57,16 @@
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
+<script>
+// A sign-in link that lands on the home page (an old link, or Supabase's
+// fallback when the return address is not allowed) carries the session in the
+// hash. Hand it to My Trips, which reads it, instead of dropping it.
+(function(){ try { if (/access_token=/.test(location.hash)) location.replace('/mytrips.html' + location.hash); } catch(e) {} })();
+</script>
 <link rel="preconnect" href="https://tripai-backend.vercel.app">
 <script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>
 <script defer src="/assets/utm.js"></script>
+<script defer src="/assets/funnel.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
 <style>

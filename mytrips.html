@@ -27,6 +27,7 @@
 <link rel="manifest" href="manifest.json">
 <script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>
 <script defer src="/assets/utm.js"></script>
+<script defer src="/assets/funnel.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
@@ -665,6 +666,8 @@ function startCheckout(token){
     };
     setSession(session);
     history.replaceState(null,'',location.pathname);
+    // funnel.js is deferred: count the sign-in once it has loaded.
+    document.addEventListener('DOMContentLoaded', function(){ try { if (window.TripvaFunnel) TripvaFunnel.track('signed_in', { detail: 'mytrips' }); } catch(e) {} });
   }
 
   // Check if logged in

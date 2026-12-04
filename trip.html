@@ -1600,6 +1600,7 @@ body.fab-suppressed .fab-wrap{opacity:0;pointer-events:none}
 </style>
 <script defer data-domain="futuriztaos.github.io,tripva.app" src="https://plausible.io/js/script.js"></script>
 <script defer src="/assets/utm.js"></script>
+<script defer src="/assets/funnel.js"></script>
 <script defer src="/assets/click-track.js?v=20261127"></script>
 <script src="demo-trips.js?v=20261127-stops"></script>
 <script src="day-photos.js?v=20261128-1"></script>
@@ -6275,6 +6276,7 @@ function shareTripLink() {
   } else {
     prompt('Copy share link:', url);
   }
+  try { window.askSaveAfter && askSaveAfter('share'); } catch(e) {}
 }
 
 function saveLink() {
@@ -6288,6 +6290,7 @@ function saveLink() {
 }
 
 function exportHtml() {
+  try { window.askSaveAfter && askSaveAfter('export'); } catch(e) {}
   const t=tripMeta;
   const daysHtml=(plan?.days||[]).map(d=>`
     <div class="day-section">
@@ -7002,6 +7005,7 @@ function fabShare() {
   navigator.clipboard.writeText(window.location.href)
     .then(() => showToast('🔗 Link copied! ✓'))
     .catch(() => showToast('🔗 ' + window.location.href));
+  try { window.askSaveAfter && askSaveAfter('share'); } catch(e) {}
 }
 function fabNewTrip() { closeFab(); goNewTrip(); }
 function fabInstall() {
@@ -7769,6 +7773,14 @@ document.addEventListener('DOMContentLoaded', function() {
 // ── TRIP AUTH / SAVE ────────────────────────────────────────────
 var TRIPVA_BACKEND = 'https://tripai-backend.vercel.app';
 
+// assets/funnel.js is deferred, so it loads after this inline script: run
+// funnel calls now if it is there, else as soon as the page has parsed.
+function withFunnel(fn){
+  function go(){ try { if (window.TripvaFunnel) fn(window.TripvaFunnel); } catch(e) {} }
+  if (window.TripvaFunnel || document.readyState !== 'loading') go();
+  else document.addEventListener('DOMContentLoaded', go);
+}
+
 function getTripvaSession(){
   try{ return JSON.parse(localStorage.getItem('tripva_session')||'null'); }catch(e){ return null; }
 }
@@ -7776,14 +7788,19 @@ function getTripvaSession(){
 function saveToAccount(){
   var session = getTripvaSession();
   if(!session || !session.access_token){
-    // Show auth modal
-    var modal = document.getElementById('tripAuthModal');
-    modal.style.display = 'flex';
-    setTimeout(function(){ var e=document.getElementById('tripAuthEmail'); if(e) e.focus(); }, 200);
+    // One ask everywhere: the Save sheet (Google first).
+    if (window.openSaveSheet) { openSaveSheet('button'); return; }
+    openEmailSignin();
     return;
   }
   // Logged in — save trip
   doSaveTrip(session.access_token);
+}
+
+function openEmailSignin(){
+  var modal = document.getElementById('tripAuthModal');
+  modal.style.display = 'flex';
+  setTimeout(function(){ var e=document.getElementById('tripAuthEmail'); if(e) e.focus(); }, 200);
 }
 
 async function doSaveTrip(token){
@@ -7857,6 +7874,9 @@ async function doSaveTrip(token){
     }
     if(btn){ btn.textContent='✅ Saved'; btn.disabled=false; }
     if(typeof showToast === 'function') showToast('✅ Trip saved to your account');
+    withFunnel(function(){ TripvaFunnel.track('trip_saved', { trip_id: tripId }); });
+    try { sessionStorage.removeItem('tripva_new_trip'); } catch(e) {}
+    try { if (window.closeSaveSheet) closeSaveSheet(); } catch(e) {}
   })
   .catch(function(err){
     if(btn){ btn.textContent='💾 Save'; btn.disabled=false; }
@@ -7993,12 +8013,15 @@ function sendTripMagicLink(){
   if(!email||!email.includes('@')){ showToast('⚠️ Enter a valid email', 3000); return; }
   var btn = document.getElementById('tripAuthSendBtn');
   btn.textContent='Sending…'; btn.disabled=true;
+  withFunnel(function(){ TripvaFunnel.track('signup_started', { detail: 'email' }); });
+  try { sessionStorage.setItem('tripva_signup_method', 'email'); } catch(e) {}
   fetch(TRIPVA_BACKEND+'/api/user/magic-link',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({email:email})
+    // The link must come back to this exact trip, not the home page.
+    body:JSON.stringify({email:email, redirectTo: location.href})
   })
-  .then(function(r){ return r.json(); })
+  .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ if (!r.ok) d.error = d.error || 'Could not send the link'; return d; }); })
   .then(function(d){
     if(d.error){ btn.textContent='Send magic link'; btn.disabled=false; showToast('❌ ' + d.error, 3000); return; }
     document.getElementById('tripAuthEmailSent').textContent = email;
@@ -8025,8 +8048,17 @@ function sendTripMagicLink(){
     localStorage.setItem('tripva_session', JSON.stringify(session));
     try { if (window.TripvaUtm) TripvaUtm.sync(session); } catch (e) {}
     history.replaceState(null,'',location.pathname+location.search);
-    // Auto-save if there's a pending trip
-    doSaveTrip(session.access_token);
+    var method = 'link';
+    try { method = sessionStorage.getItem('tripva_signup_method') || 'link'; sessionStorage.removeItem('tripva_signup_method'); } catch(e) {}
+    withFunnel(function(){ TripvaFunnel.track('signed_in', { detail: method, trip_id: new URLSearchParams(location.search).get('id') }); });
+    // Save the trip they came back to, once it has loaded (a ?id= trip loads
+    // asynchronously; saving before that would report "No trip loaded").
+    var waited = 0;
+    (function saveWhenLoaded(){
+      var rp = (typeof plan !== 'undefined' && plan) ? (plan.rawPlan || plan) : null;
+      if ((rp && rp.trip) || waited >= 15000) { doSaveTrip(session.access_token); return; }
+      waited += 250; setTimeout(saveWhenLoaded, 250);
+    })();
   }
 })();
 try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 'object' && CITY_IMGS) ? Object.keys(CITY_IMGS).length : 'is-' + typeof CITY_IMGS; } catch(e) { try { window.__endErr = e.message; } catch(e){} }
@@ -8134,7 +8166,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
     <div id="tripAuthForm">
       <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:600;color:#f5f0e8;margin-bottom:6px">Save this trip</div>
       <div style="font-size:13px;color:#a89e96;margin-bottom:18px;line-height:1.5">Sign in to save this trip to your account — free, no password needed.</div>
-      <button id="tripOauthGoogle" onclick="startTripOAuth('google')" style="width:100%;padding:12px;background:rgba(255,255,255,.08);color:#f5f0e8;border:1px solid rgba(255,255,255,.14);border-radius:8px;font-size:14px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;min-height:44px">
+      <button id="tripOauthGoogle" onclick="saveSheetGoogle('modal')" style="width:100%;padding:12px;background:rgba(255,255,255,.08);color:#f5f0e8;border:1px solid rgba(255,255,255,.14);border-radius:8px;font-size:14px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;min-height:44px">
         <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
         <span>Continue with Google</span>
       </button>
@@ -8143,6 +8175,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
         <svg width="16" height="16" viewBox="0 0 384 512" aria-hidden="true"><path fill="#fff" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
         <span>Continue with Apple</span>
       </button>
+      <div id="tripAuthEmailBlock">
       <div style="display:flex;align-items:center;gap:10px;margin:6px 0 12px">
         <div style="flex:1;height:1px;background:rgba(255,255,255,.1)"></div>
         <div style="font-size:11px;color:#a89e96;letter-spacing:.5px;text-transform:uppercase">or</div>
@@ -8151,6 +8184,7 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
       <input type="email" id="tripAuthEmail" placeholder="your@email.com" autocomplete="email" style="width:100%;padding:12px 14px;border:1.5px solid rgba(255,255,255,.12);border-radius:8px;font-size:15px;background:#0d0d16;color:#f5f0e8;outline:none;margin-bottom:10px;font-family:'DM Sans',sans-serif;box-sizing:border-box">
       <button id="tripAuthSendBtn" onclick="sendTripMagicLink()" style="width:100%;padding:13px;background:linear-gradient(135deg,#b8963e,#d4a84b);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:500;font-family:'DM Sans',sans-serif;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;min-height:44px">Send magic link</button>
       <div style="font-size:11px;color:#a89e96;margin-top:10px;text-align:center">One-click login via email. No spam.</div>
+      </div>
     </div>
     <div id="tripAuthSuccess" style="display:none;text-align:center;padding:8px 0">
       <div style="font-size:40px;margin-bottom:12px">📬</div>
@@ -8159,6 +8193,112 @@ try { window.__endOfScript = true; window.__ciKeysAtEnd = (typeof CITY_IMGS === 
     </div>
   </div>
 </div>
+
+<!-- SAVE THIS TRIP: the one sign-up ask. Shown once, a few seconds after a
+     freshly generated trip has rendered (never before the trip), and again
+     only when the visitor shares or exports. Google first; email only once it
+     can really deliver (TripvaFunnel.EMAIL_SIGNIN). -->
+<style>
+.save-sheet{position:fixed;left:50%;bottom:calc(var(--nav-h,64px) + var(--safe-b,0px) + 12px);width:calc(100% - 24px);max-width:420px;z-index:650;background:#1a1624;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 18px 12px;box-shadow:0 18px 48px rgba(0,0,0,.55);color:#f5f0e8;font-family:'DM Sans',sans-serif;transform:translate(-50%,calc(100% + 120px));transition:transform .35s ease-out;visibility:hidden}
+.save-sheet.open{transform:translate(-50%,0);visibility:visible}
+.save-sheet .ss-x{position:absolute;right:10px;top:8px;background:none;border:none;color:#a89e96;font-size:22px;cursor:pointer;min-width:44px;min-height:44px}
+.save-sheet .ss-title{font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:600;margin:0 40px 4px 0}
+.save-sheet .ss-sub{font-size:13.5px;color:#c9c0b6;line-height:1.5;margin-bottom:14px}
+.save-sheet .ss-google{width:100%;min-height:48px;padding:12px;background:#fff;color:#1f1f1f;border:none;border-radius:10px;font-size:15px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.save-sheet .ss-google:disabled{opacity:.7}
+.save-sheet .ss-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.save-sheet .ss-link{background:none;border:none;color:#a89e96;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;font-family:'DM Sans',sans-serif}
+.save-chip{position:fixed;left:16px;bottom:calc(var(--nav-h,64px) + var(--safe-b,0px) + 28px);z-index:499;display:none;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:rgba(26,22,36,.96);color:#f5f0e8;font-size:14px;font-weight:700;font-family:'DM Sans',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer}
+.save-chip.show{display:flex}
+@media (min-width:1024px){
+  .save-sheet{left:auto;right:28px;bottom:28px;transform:translateY(calc(100% + 60px))}
+  .save-sheet.open{transform:translateY(0)}
+  .save-chip{left:auto;right:28px;bottom:28px}
+}
+</style>
+<div id="saveSheet" class="save-sheet" role="dialog" aria-modal="false" aria-labelledby="saveSheetTitle" aria-hidden="true">
+  <button class="ss-x" aria-label="Not now" onclick="dismissSaveSheet()">&#215;</button>
+  <div class="ss-title" id="saveSheetTitle">Save this trip</div>
+  <div class="ss-sub" id="saveSheetSub">Keep it in My Trips, free. Open it on any device and pick up where you left off. No password.</div>
+  <button class="ss-google" id="saveSheetGoogleBtn" onclick="saveSheetGoogle('sheet')">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
+    <span>Save with Google</span>
+  </button>
+  <div class="ss-row">
+    <button class="ss-link" onclick="dismissSaveSheet()">Not now</button>
+    <button class="ss-link" id="saveSheetEmailBtn" hidden onclick="closeSaveSheet();openEmailSignin()">Use email instead</button>
+  </div>
+</div>
+<button class="save-chip" id="saveChip" onclick="openSaveSheet('chip')">&#128190; Save trip</button>
+<script>
+(function(){
+  function signedIn(){ try { var s = JSON.parse(localStorage.getItem('tripva_session') || 'null'); return !!(s && s.access_token); } catch(e) { return false; } }
+  function ss(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch(e) { return null; } }
+  function tripId(){ return new URLSearchParams(location.search).get('id'); }
+  function isDemo(){ var rp = (typeof plan !== 'undefined' && plan) ? (plan.rawPlan || plan) : null; return !!(new URLSearchParams(location.search).get('demo') || (rp && rp.trip && rp.trip.isDemo)); }
+  var SUBS = {
+    first: 'Keep it in My Trips, free. Open it on any device and pick up where you left off. No password.',
+    share: 'Link copied. Save it too, so this trip stays in My Trips on any device.',
+    'export': 'Saving a copy? Keep the live version in My Trips too, free.',
+    chip: 'Keep it in My Trips, free. Open it on any device and pick up where you left off. No password.'
+  };
+
+  window.openSaveSheet = function(reason){
+    var el = document.getElementById('saveSheet');
+    if (!el || signedIn()) return;
+    document.getElementById('saveSheetSub').textContent = SUBS[reason] || SUBS.first;
+    el.classList.add('open'); el.setAttribute('aria-hidden', 'false');
+    document.getElementById('saveChip').classList.remove('show');
+    withFunnel(function(F){
+      if (F.EMAIL_SIGNIN) document.getElementById('saveSheetEmailBtn').hidden = false;
+      TripvaFunnel.track('signup_prompt_shown', { detail: reason, trip_id: tripId() });
+    });
+  };
+  window.closeSaveSheet = function(){
+    var el = document.getElementById('saveSheet');
+    if (el) { el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
+  };
+  window.dismissSaveSheet = function(){
+    closeSaveSheet();
+    ss('tripva_save_dismissed', '1');
+    if (ss('tripva_new_trip') && !signedIn()) document.getElementById('saveChip').classList.add('show');
+  };
+  window.saveSheetGoogle = function(where){
+    withFunnel(function(){ TripvaFunnel.track('signup_started', { detail: 'google', trip_id: tripId() }); });
+    ss('tripva_signup_method', 'google');
+    var b = document.getElementById('saveSheetGoogleBtn');
+    if (b) { b.disabled = true; b.querySelector('span').textContent = 'Opening Google…'; setTimeout(function(){ b.disabled = false; b.querySelector('span').textContent = 'Save with Google'; }, 8000); }
+    startTripOAuth('google');
+  };
+  // Share / export: ask once per session, after the action, never instead of it.
+  window.askSaveAfter = function(reason){
+    if (signedIn() || isDemo() || ss('tripva_save_asked_' + reason)) return;
+    ss('tripva_save_asked_' + reason, '1');
+    setTimeout(function(){ openSaveSheet(reason); }, 900);
+  };
+
+  // Email sign-in only when it delivers (custom SMTP); until then Google only.
+  withFunnel(function(F){ var b = document.getElementById('tripAuthEmailBlock'); if (b) b.hidden = !F.EMAIL_SIGNIN; });
+
+  // The first ask: a freshly generated trip, signed out, not dismissed.
+  function firstAsk(){
+    var waited = 0;
+    (function waitForTrip(){
+      var rp = (typeof plan !== 'undefined' && plan) ? (plan.rawPlan || plan) : null;
+      if (rp && rp.days && rp.days.length) {
+        setTimeout(function(){
+          var ask = window.TripvaFunnel && TripvaFunnel.shouldAskSave({ isNewTrip: !!ss('tripva_new_trip'), signedIn: signedIn(), dismissed: !!ss('tripva_save_dismissed') });
+          if (ask) openSaveSheet('first');
+          else if (ss('tripva_new_trip') && !signedIn()) document.getElementById('saveChip').classList.add('show');
+        }, 5000);
+        return;
+      }
+      if ((waited += 300) < 30000) setTimeout(waitForTrip, 300);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', firstAsk); else firstAsk();
+})();
+</script>
 
 <div style="display:none;position:fixed;inset:0;z-index:610;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center" id="proUpgradeModal">
   <div style="background:#1a1624;border-radius:16px;padding:32px;max-width:400px;width:calc(100% - 32px);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 64px rgba(0,0,0,.4);text-align:center">

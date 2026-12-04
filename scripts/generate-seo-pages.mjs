@@ -56,6 +56,7 @@ function pageHtml(page) {
   <link rel="apple-touch-icon" href="/icons/tripva-logo.png">
   <script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>
   <script defer src="/assets/utm.js"></script>
+  <script defer src="/assets/funnel.js"></script>
   <style>${css}</style>
 </head>
 <body>
