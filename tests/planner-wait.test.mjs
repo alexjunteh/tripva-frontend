@@ -152,3 +152,36 @@ test('the day counter counts day cards, not every gday-* element', () => {
   assert.doesNotMatch(day, /\[id\^="gday-"\]/);
   assert.match(day, /const totalDays = document\.querySelectorAll\('\.gen-day-card'\)\.length/);
 });
+
+// Preview probe 6 Dec: an empty Generate tap only toasted, because f-dest is a
+// borderless .dest-text-input inside .dest-builder (the visible box), so the
+// .form-input-only branch skipped both the red mark and the focus.
+function fakeEl(tag, classes, extra = {}) {
+  const cls = new Set(classes);
+  return Object.assign({ tagName: tag, focused: 0, scrolled: 0,
+    classList: { contains: c => cls.has(c), add: c => cls.add(c), remove: c => cls.delete(c), has: c => cls.has(c) },
+    scrollIntoView() { this.scrolled++; }, focus() { this.focused++; }, closest: () => null }, extra);
+}
+test('a missing destination marks the visible box and focuses the input', () => {
+  const { api, els, tracked } = waitScreen();
+  const builder = fakeEl('DIV', ['dest-builder']);
+  els['f-dest'] = fakeEl('INPUT', ['dest-text-input'], { closest: sel => (sel.includes('.dest-builder') ? builder : null) });
+  assert.equal(api._blockField('f-dest', 'Where are you going?', 'dest'), false);
+  assert.ok(builder.classList.has('field-blocked'), 'the bordered box turns red');
+  assert.equal(els['f-dest'].focused, 1, 'the cursor lands in the field');
+  assert.equal(els['f-dest'].scrolled, 1);
+  assert.deepEqual(tracked, [['form_blocked', { detail: 'dest' }]]);
+});
+test('a missing interest marks the chip row; date inputs still get marked and focused', () => {
+  const { api, els } = waitScreen();
+  els['f-interests'] = fakeEl('DIV', ['interests']);
+  api._blockField('f-interests', 'Pick at least one interest', 'interests');
+  assert.ok(els['f-interests'].classList.has('field-blocked'));
+  assert.equal(els['f-interests'].focused, 0, 'a chip row is not focusable');
+  els['f-start'] = fakeEl('INPUT', ['form-input']);
+  api._blockField('f-start', 'Pick your travel dates', 'dates');
+  assert.ok(els['f-start'].classList.has('field-blocked'));
+  assert.equal(els['f-start'].focused, 1);
+  assert.match(plan, /\.dest-builder\.field-blocked/);
+  assert.match(plan, /\.interests\.field-blocked/);
+});

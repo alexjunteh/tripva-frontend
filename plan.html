@@ -216,7 +216,8 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
 .gen-picks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px}
 .gen-picks-label{width:100%;text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4)}
 .gen-pick{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(124,106,247,.14);border:1px solid rgba(124,106,247,.35);color:rgba(255,255,255,.85)}
-.form-input.field-blocked{border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+.form-input.field-blocked,.dest-builder.field-blocked{border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+.interests.field-blocked{outline:2px solid rgba(248,113,113,.7);outline-offset:6px;border-radius:12px}
 
 /* Skeleton trip meta */
 .gen-trip-meta{display:flex;flex-direction:column;gap:8px;padding:0 4px}
@@ -1383,11 +1384,11 @@ function _blockField(id, msg, detail) {
   const el = document.getElementById(id);
   if (el) {
     try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-    if (el.classList.contains('form-input')) {
-      el.classList.add('field-blocked');
-      setTimeout(() => el.classList.remove('field-blocked'), 2500);
-      try { el.focus({ preventScroll: true }); } catch (e) {}
-    }
+    // Mark the box the visitor sees: the destination input is borderless inside .dest-builder.
+    const box = el.classList.contains('form-input') ? el : ((el.closest && el.closest('.dest-builder')) || el);
+    box.classList.add('field-blocked');
+    setTimeout(() => box.classList.remove('field-blocked'), 2500);
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')) { try { el.focus({ preventScroll: true }); } catch (e) {} }
   }
   try { if (window.TripvaFunnel) TripvaFunnel.track('form_blocked', { detail }); } catch (e) {}
   return false;
