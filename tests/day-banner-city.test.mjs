@@ -173,9 +173,14 @@ test('attack: on a multi-city trip a day never borrows another city of the same 
 
 // ── Refute-review cases (codex, 6 Dec 2026) ──
 test('attack: a map-stop name never authorises another city ("Rio Douro" is not Rio)', () => {
-  const p = trip('Porto, Portugal', [stop('Rio Douro', 1, 41.14, -8.61)], [day(1, 'Douro river cruise', 'douro')]);
-  const { getDayImage, CITY_IMGS } = load(p);
-  assert.equal(getDayImage(p.days[0], 0), CITY_IMGS.porto);
+  for (const label of ['Rio Douro', 'Rio (Douro river)', 'Rio Douro - Ribeira']) {
+    const p = trip('Porto, Portugal', [stop(label, 1, 41.14, -8.61)], [day(1, 'Douro river cruise', 'douro')]);
+    const { getDayImage, CITY_IMGS } = load(p);
+    assert.equal(getDayImage(p.days[0], 0), CITY_IMGS.porto, label);
+  }
+  const k = trip('', [stop('Tokyo', 1), stop('Kawagoe, Saitama', 3)], [day(3, 'Kawagoe Day Trip', 'kawagoe-street')], 'Tokyo Company Trip');
+  const K = load(k);
+  assert.equal(K.getDayImage(k.days[0], 0), K.CITY_IMGS.kawagoe, '"City, Region" stop still names its city');
 });
 
 test('attack: "Tokyo, Kyoto" with no country is two cities, so an unplaced Kyoto day is neutral', () => {
@@ -208,8 +213,17 @@ test('a photo found for an earlier trip never paints the trip now open', async (
   assert.equal(env.reran, true, 'the trip now open gets its own photo search');
 });
 
-test('the Focus swap checks the banner still shows the same day', () => {
-  const m = html.match(/setTimeout\(\(\)=>\{[^}]*focusImg[\s\S]{0,400}?\}, 120\)/);
-  assert.ok(m, 'focus swap found');
-  assert.match(m[0], /dataset\.dayIdx/, 'stale swap must compare dataset.dayIdx before painting');
+test('a stale Focus swap never paints over a newer render (other trip, same day index)', () => {
+  const a = html.indexOf('  const focusImg = document.getElementById("nowFocusImg");');
+  const b = html.indexOf('\n  // ── Countdown helper', a);
+  assert.ok(a > 0 && b > a, 'focus block found');
+  const timers = [];
+  const focus = { dataset: {}, style: { backgroundImage: '' }, classList: { add() {}, remove() {} } };
+  const render = new Function('document', 'setTimeout', 'return function(plan, imgDay, heroImgIdx, heroImg){' + html.slice(a, b) + '}')(
+    { getElementById: () => focus }, cb => timers.push(cb));
+  render({}, { heroImg: 'rome' }, 0, 'rome');           // trip A schedules its swap
+  focus.style.backgroundImage = "url('porto')";
+  render({}, { heroImg: 'porto' }, 0, 'porto');         // trip B already shows its photo: no new swap
+  timers.forEach(cb => cb());
+  assert.equal(focus.style.backgroundImage, "url('porto')");
 });

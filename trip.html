@@ -5529,15 +5529,14 @@ function renderFocus(plan, ymd, nowMins, currentIdx, day, timeline) {
                   `https://picsum.photos/seed/tripva-${(plan.trip&&plan.trip.destination||'trip').replace(/[^a-z0-9]/gi,'-')}/1200/800`;
   const focusImg = document.getElementById("nowFocusImg");
   if (focusImg) {
-    const _focusIdx = String(Math.max(0, heroImgIdx)), _focusPlan = plan;
-    focusImg.dataset.dayIdx = _focusIdx; // paintDayPhoto repaints it when this day's checked photo lands
+    focusImg.dataset.dayIdx = String(Math.max(0, heroImgIdx)); // paintDayPhoto repaints it when this day's checked photo lands
+    const _swap = focusImg._swapSeq = (focusImg._swapSeq || 0) + 1; // a newer render cancels this swap
     const next = `url('${heroImg}')`;
     if (focusImg.style.backgroundImage !== next) {
       focusImg.classList.add('swapping');
-      // the checked photo may land during the 120 ms swap; never paint over it,
-      // and skip if a newer render moved the banner to another day or trip
+      // the checked photo may land during the 120 ms swap; never paint over it
       setTimeout(()=>{
-        if (focusImg.dataset.dayIdx === _focusIdx && plan === _focusPlan) focusImg.style.backgroundImage = (imgDay && imgDay.heroImg) ? `url('${imgDay.heroImg}')` : next;
+        if (focusImg._swapSeq === _swap) focusImg.style.backgroundImage = (imgDay && imgDay.heroImg) ? `url('${imgDay.heroImg}')` : next;
         focusImg.classList.remove('swapping');
       }, 120);
     }

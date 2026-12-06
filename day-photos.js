@@ -193,12 +193,13 @@
     const P = tripOf(plan) || {};
     const t = P.trip || {};
     // The trip's places: words of the destination (or, without one, the trip
-    // name), plus each map stop's whole leading place name ("Kawagoe, Saitama"
-    // -> kawagoe). A stop only counts as a whole name, so "Rio Douro" never
-    // allows Rio de Janeiro.
+    // name), plus map stops written as "City" or "City, Region" ("Kawagoe,
+    // Saitama" -> kawagoe). A stop counts only as that whole name, so "Rio
+    // Douro" or "Rio (Douro river)" never allows Rio de Janeiro.
     let places = words1(t.destination);
     if (!places.trim()) places = words1(t.name);
-    const stopCities = new Set((P.mapStops || []).map(s => words1(String((s && s.name) || '').split(/[,(]/)[0]).trim()).filter(Boolean));
+    const stopCities = new Set((P.mapStops || []).map(s => String((s && s.name) || '').split(',')[0])
+      .filter(n => !/[()\-–/]/.test(n)).map(n => words1(n).trim()).filter(Boolean));
     if (!places.trim() && !stopCities.size) return [];
     const allowed = (keys || []).filter(k => k && !k.includes('-') && (places.includes(words1(k)) || stopCities.has(words1(k).trim())));
     if (!allowed.length) return [];
