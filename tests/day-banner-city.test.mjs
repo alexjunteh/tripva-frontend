@@ -170,3 +170,46 @@ test('attack: on a multi-city trip a day never borrows another city of the same 
   const J = load(jp);
   assert.equal(J.getDayImage(jp.days[0], 0), J.CITY_IMGS.japan, 'no Nara photo: the country, not Osaka');
 });
+
+// ── Refute-review cases (codex, 6 Dec 2026) ──
+test('attack: a map-stop name never authorises another city ("Rio Douro" is not Rio)', () => {
+  const p = trip('Porto, Portugal', [stop('Rio Douro', 1, 41.14, -8.61)], [day(1, 'Douro river cruise', 'douro')]);
+  const { getDayImage, CITY_IMGS } = load(p);
+  assert.equal(getDayImage(p.days[0], 0), CITY_IMGS.porto);
+});
+
+test('attack: "Tokyo, Kyoto" with no country is two cities, so an unplaced Kyoto day is neutral', () => {
+  const p = trip('Tokyo, Kyoto', [], [day(4, 'Geisha district evening', 'gion')]);
+  const { getDayImage } = load(p);
+  assert.ok(isNeutral(getDayImage(p.days[0], 0)), 'must not borrow Tokyo');
+  const one = trip('Porto, Portugal', [], [day(2, 'Slow lunch', 'bolhao')]);
+  const O = load(one);
+  assert.equal(O.getDayImage(one.days[0], 0), O.CITY_IMGS.porto, 'country after a comma still means one city');
+});
+
+test('a photo found for an earlier trip never paints the trip now open', async () => {
+  const src = fn('async function upgradeTripImages(');
+  const painted = [];
+  const tripA = { trip: { destination: 'Rome, Italy' }, days: [{ day: 1, title: 'Rome', heroSeed: 'rome', imageUrl: '' }] };
+  const tripB = { trip: { destination: 'Porto, Portugal' }, days: [{ day: 1, title: 'Porto', heroSeed: 'porto', imageUrl: '' }] };
+  const env = { plan: tripA };
+  const DPstub = {
+    stopForDay: () => null,
+    pickDayPhoto: async () => { env.plan = tripB; return { url: 'https://upload.wikimedia.org/colosseum.jpg' }; },
+  };
+  const run = new Function('env', 'TripvaDayPhotos', 'paintDayPhoto', 'paintDayFallback', 'paintAllDayFallbacks', 'localStorage', 'Image', 'window',
+    `let _wikiUpgradeRunning=false; const _DAY_PHOTO_CACHE_KEY='k', _DAY_PHOTO_MISS_TTL_MS=1, _WIKI_TTL_MS=1;
+     const setTimeout=(f)=>f(); const upgradeTripImages=()=>{ env.reran=true; };
+     return (async () => { with (env) { ${src.replace('async function upgradeTripImages(){', 'await (async function(){')}) (); } })();`);
+  class Img { set src(v) { this.naturalWidth = 1; this.onload(); } }
+  await run(env, DPstub, (i, img) => painted.push(img), () => {}, () => {}, { getItem: () => '{}', setItem() {} }, Img, { TripvaDayPhotos: DPstub });
+  assert.deepEqual(painted, [], 'Rome photo landed after Porto opened');
+  assert.equal(tripB.days[0].heroImg, undefined);
+  assert.equal(env.reran, true, 'the trip now open gets its own photo search');
+});
+
+test('the Focus swap checks the banner still shows the same day', () => {
+  const m = html.match(/setTimeout\(\(\)=>\{[^}]*focusImg[\s\S]{0,400}?\}, 120\)/);
+  assert.ok(m, 'focus swap found');
+  assert.match(m[0], /dataset\.dayIdx/, 'stale swap must compare dataset.dayIdx before painting');
+});

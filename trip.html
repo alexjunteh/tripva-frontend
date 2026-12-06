@@ -3696,9 +3696,14 @@ async function upgradeTripImages(){
   const loads = url => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = url; });
   const fetchJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error('wiki ' + r.status); return r.json(); };
   const usedImgs = new Set();
+  // The loop awaits the network; another trip can open meanwhile. A photo found
+  // for this trip must never paint that one (banners are found by day index).
+  const P0 = plan, D0 = plan.days;
+  const stillThisTrip = (i, d) => plan === P0 && plan.days === D0 && plan.days[i] === d;
   try {
-    for (let i = 0; i < plan.days.length; i++) {
-      const d = plan.days[i];
+    for (let i = 0; i < D0.length; i++) {
+      if (!stillThisTrip(i, D0[i])) break;
+      const d = D0[i];
       if (d.imageUrl && !d.imageUrl.includes('loremflickr')) { usedImgs.add(d.imageUrl); continue; }
       const stop = TripvaDayPhotos.stopForDay(plan, d.day || (i + 1), d.heroSeed);
       const key = [d.heroSeed || '', d.title || '', stop ? stop.name : ''].join('|').toLowerCase();
@@ -3716,13 +3721,16 @@ async function upgradeTripImages(){
         store[key] = { url: img, ts: Date.now() }; save();
         await new Promise(r => setTimeout(r, 250)); // stay polite to the Wikipedia API
       }
-      if (!img || !(await loads(img))) { paintDayFallback(i); continue; }
+      const ok = !!img && await loads(img);
+      if (!stillThisTrip(i, d)) break;
+      if (!ok) { paintDayFallback(i); continue; }
       try { d.heroImg = img; } catch(e){}
       try { paintDayPhoto(i, img); } catch(e){}
     }
   } finally {
     _wikiUpgradeRunning = false;
     paintAllDayFallbacks(); // days the loop never reached (stopped early) get their placeholder
+    if (plan !== P0 || (plan && plan.days !== D0)) setTimeout(upgradeTripImages, 0); // the trip now open gets its own photos
   }
 }
 
@@ -5521,12 +5529,17 @@ function renderFocus(plan, ymd, nowMins, currentIdx, day, timeline) {
                   `https://picsum.photos/seed/tripva-${(plan.trip&&plan.trip.destination||'trip').replace(/[^a-z0-9]/gi,'-')}/1200/800`;
   const focusImg = document.getElementById("nowFocusImg");
   if (focusImg) {
-    focusImg.dataset.dayIdx = String(Math.max(0, heroImgIdx)); // paintDayPhoto repaints it when this day's checked photo lands
+    const _focusIdx = String(Math.max(0, heroImgIdx)), _focusPlan = plan;
+    focusImg.dataset.dayIdx = _focusIdx; // paintDayPhoto repaints it when this day's checked photo lands
     const next = `url('${heroImg}')`;
     if (focusImg.style.backgroundImage !== next) {
       focusImg.classList.add('swapping');
-      // the checked photo may land during the 120 ms swap; never paint over it
-      setTimeout(()=>{ focusImg.style.backgroundImage = (imgDay && imgDay.heroImg) ? `url('${imgDay.heroImg}')` : next; focusImg.classList.remove('swapping'); }, 120);
+      // the checked photo may land during the 120 ms swap; never paint over it,
+      // and skip if a newer render moved the banner to another day or trip
+      setTimeout(()=>{
+        if (focusImg.dataset.dayIdx === _focusIdx && plan === _focusPlan) focusImg.style.backgroundImage = (imgDay && imgDay.heroImg) ? `url('${imgDay.heroImg}')` : next;
+        focusImg.classList.remove('swapping');
+      }, 120);
     }
   }
 

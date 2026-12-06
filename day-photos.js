@@ -159,27 +159,48 @@
   const words1 = s => ' ' + String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
   function tripOf(plan) { return plan && !plan.trip && plan.rawPlan ? plan.rawPlan : plan; }
+  // Country names from the runtime (Intl), so "Porto, Portugal" is one city
+  // but "Tokyo, Kyoto" is two.
+  let _countries = null;
+  function isCountry(name) {
+    if (!_countries) {
+      _countries = new Set(['usa', 'us', 'uk', 'uae', 'united states of america', 'england', 'scotland', 'wales']);
+      try {
+        const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+        for (let x = 65; x <= 90; x++) for (let y = 65; y <= 90; y++) {
+          const code = String.fromCharCode(x, y);
+          let n; try { n = dn.of(code); } catch (e) { continue; }
+          if (n && n !== code) _countries.add(words1(n).trim());
+        }
+      } catch (e) { /* no Intl: only the short list above */ }
+    }
+    return _countries.has(words1(name).trim());
+  }
   // The trip's cities from its destination: "Trang, Krabi, Phuket and Hat Yai,
   // Thailand" -> 4 cities + country. Map stops are hotels and sights, so they
   // do not count cities.
   function tripCities(t) {
     const parts = String(t.destination || '').split(/,|&|\+|\/|\band\b/i).map(x => x.trim()).filter(Boolean);
-    const country = String(t.destination || '').includes(',') ? parts.pop() : '';
+    const country = parts.length > 1 && isCountry(parts[parts.length - 1]) ? parts.pop() : '';
     return { cities: parts, country };
   }
   // Ordered keys of `keys` a day may use, [] means NEUTRAL_DAY_BG:
   // 1. a key naming the day's own place (heroSeed, the stop it is at, its
-  //    title and first highlights) that is also one of the trip's places;
+  //    title and first highlights) that is also named in the destination;
   // 2. on a one-city trip, the trip's places in the order they are named;
   // 3. on a multi-city trip, only the country: a Trang day never borrows Phuket.
   function cityPhotoKeys(plan, day, keys) {
     const P = tripOf(plan) || {};
     const t = P.trip || {};
-    const stops = (P.mapStops || []).map(s => s && s.name).filter(Boolean);
-    let places = words1([t.destination || ''].concat(stops).join(' | '));
+    // The trip's places: words of the destination (or, without one, the trip
+    // name), plus each map stop's whole leading place name ("Kawagoe, Saitama"
+    // -> kawagoe). A stop only counts as a whole name, so "Rio Douro" never
+    // allows Rio de Janeiro.
+    let places = words1(t.destination);
     if (!places.trim()) places = words1(t.name);
-    if (!places.trim()) return [];
-    const allowed = (keys || []).filter(k => k && !k.includes('-') && places.includes(words1(k)));
+    const stopCities = new Set((P.mapStops || []).map(s => words1(String((s && s.name) || '').split(/[,(]/)[0]).trim()).filter(Boolean));
+    if (!places.trim() && !stopCities.size) return [];
+    const allowed = (keys || []).filter(k => k && !k.includes('-') && (places.includes(words1(k)) || stopCities.has(words1(k).trim())));
     if (!allowed.length) return [];
     const stop = stopForDay(P, (day && day.day) || 1, day && day.heroSeed);
     const tiers = [
@@ -187,7 +208,7 @@
       stop && stop.name,
       [day && day.title].concat((day && Array.isArray(day.highlights) ? day.highlights : []).slice(0, 3)).join(' '),
     ].map(words1);
-    const pos = k => places.indexOf(words1(k));
+    const pos = k => { const i = places.indexOf(words1(k)); return i < 0 ? 1e6 : i; };
     const tierOf = k => tiers.findIndex(x => x.includes(words1(k)));
     const own = allowed.filter(k => tierOf(k) >= 0).sort((a, b) => tierOf(a) - tierOf(b) || pos(a) - pos(b));
     if (own.length) return own;
