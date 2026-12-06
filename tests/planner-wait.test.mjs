@@ -182,6 +182,6 @@ test('a missing interest marks the chip row; date inputs still get marked and fo
   api._blockField('f-start', 'Pick your travel dates', 'dates');
   assert.ok(els['f-start'].classList.has('field-blocked'));
   assert.equal(els['f-start'].focused, 1);
-  assert.match(plan, /\.dest-builder\.field-blocked/);
+  assert.match(plan, /\.dest-builder\.field-blocked:focus-within[,{]/, 'red must beat the purple :focus-within ring');
   assert.match(plan, /\.interests\.field-blocked/);
 });
