@@ -699,23 +699,25 @@ phase_5() {
   esac
 
   # Invisible touch-blockers — fixed/absolute elements that are visually hidden
-  # (opacity 0 or visibility hidden) but still have pointer-events enabled.
+  # with opacity 0 but still have pointer-events enabled.
   # These eat taps/scrolls silently. Caused right-edge scroll regression
   # where FAB action items (opacity:0, pointer-events:all) blocked scroll.
   "$B" goto "https://tripva.app/trip?id=$TRIP_FIXTURE_ID&v=$t&phase=5c" >/dev/null 2>&1; sleep 4
   local touch_blockers; touch_blockers=$("$B" js "
-    [...document.querySelectorAll('*')]
+    JSON.stringify([...document.querySelectorAll('*')]
       .filter(e=>{
         const cs = getComputedStyle(e);
         const pos = cs.position;
         if (pos !== 'fixed' && pos !== 'absolute') return false;
-        const hidden = cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none';
-        if (!hidden) return false;
+        // Only opacity:0 still takes taps; visibility:hidden and display:none
+        // are skipped by hit-testing (proven on #saveSheet, 6 Dec 2026).
+        if (cs.opacity !== '0') return false;
         if (cs.pointerEvents === 'none') return false;
         const r = e.getBoundingClientRect();
         if (r.width < 30 || r.height < 30) return false;
         return true;
       }).map(e=>e.className||e.id||e.tagName).slice(0,5)
+      )
   " 2>/dev/null | tail -1)
   touch_blockers="${touch_blockers:-[]}"
   [ "$touch_blockers" = "[]" ] \
