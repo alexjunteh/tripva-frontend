@@ -1,0 +1,54 @@
+{
+ "trip": {
+  "name": "Porto Weekend Romance",
+  "destination": "Porto, Portugal",
+  "startDate": "2027-05-10",
+  "endDate": "2027-05-12"
+ },
+ "days": [
+  {
+   "day": 1,
+   "title": "Arrival & Riverside Romance",
+   "heroSeed": "ribeira",
+   "imageUrl": "",
+   "highlights": [
+    "Ribeira riverside at golden hour",
+    "Dom Luís I Bridge sunset",
+    "Candlelit dinner in Ribeira"
+   ]
+  },
+  {
+   "day": 2,
+   "title": "Port Cellars, Views & Wellness",
+   "heroSeed": "gaia",
+   "imageUrl": "",
+   "highlights": [
+    "Port tasting at a Gaia cellar",
+    "Couple's spa treatment",
+    "Rooftop sunset cocktails"
+   ]
+  },
+  {
+   "day": 3,
+   "title": "Azulejos, Coffee & Farewell Dinner",
+   "heroSeed": "azulejos",
+   "imageUrl": "",
+   "highlights": [
+    "São Bento station azulejo tiles",
+    "Livraria Lello visit",
+    "Farewell tasting-menu dinner"
+   ]
+  }
+ ],
+ "mapStops": [
+  {
+   "name": "Porto",
+   "lat": 41.1579,
+   "lng": -8.6291,
+   "emoji": "🍷",
+   "type": "stay",
+   "day": 1,
+   "nights": 2
+  }
+ ]
+}

@@ -1603,7 +1603,7 @@ body.fab-suppressed .fab-wrap{opacity:0;pointer-events:none}
 <script defer src="/assets/funnel.js"></script>
 <script defer src="/assets/click-track.js?v=20261127"></script>
 <script src="demo-trips.js?v=20261127-stops"></script>
-<script src="day-photos.js?v=20261128-1"></script>
+<script src="day-photos.js?v=20261206-1"></script>
 </head>
 <body>
 
@@ -3318,7 +3318,6 @@ window.CITY_IMGS = {
     'bavaria':'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Schloss_Neuschwanstein_%2845_mm%29.jpg/1280px-Schloss_Neuschwanstein_%2845_mm%29.jpg',
     // Greece
     'santorini':'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=900&h=500&fit=crop',
-    'mykonos':'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=900&h=500&fit=crop',
     'athens':'https://images.unsplash.com/photo-1555993539-1732b0258235?w=900&h=500&fit=crop',
     // Portugal
     'lisbon':'https://images.unsplash.com/photo-1548707309-dcebeab9ea9b?w=900&h=500&fit=crop',
@@ -3333,9 +3332,7 @@ window.CITY_IMGS = {
     'shinjuku':'https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=900&h=500&fit=crop',
     'akihabara':'https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=900&h=500&fit=crop',
     'asakusa':'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Sensoji_2023.jpg/1280px-Sensoji_2023.jpg',
-    'nara':'https://images.unsplash.com/photo-1478436127897-769e1b3f0f36?w=900&h=500&fit=crop',
     'hiroshima':'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Genbaku_Dome04-r.JPG/1280px-Genbaku_Dome04-r.JPG',
-    'hakone':'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?w=900&h=500&fit=crop',
     'japan':'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=900&h=500&fit=crop',
     'uluwatu':'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=900&h=500&fit=crop',
     'denpasar':'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=900&h=500&fit=crop',
@@ -3350,7 +3347,6 @@ window.CITY_IMGS = {
     'seminyak':'https://upload.wikimedia.org/wikipedia/commons/d/d5/Seminyak%2C_Bali.jpg',
     'singapore':'https://images.unsplash.com/photo-1525625293386-3f8f99389edd?w=900&h=500&fit=crop',
     'kuala lumpur':'https://images.unsplash.com/photo-1596422846543-75c6fc197f07?w=900&h=500&fit=crop',
-    'penang':'https://images.unsplash.com/photo-1596422846543-75c6fc197f07?w=900&h=500&fit=crop',
     'hanoi':'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Thap_Rua.jpg/1280px-Thap_Rua.jpg',
     'ho chi minh':'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=900&h=500&fit=crop',
     'saigon':'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=900&h=500&fit=crop',
@@ -3361,7 +3357,6 @@ window.CITY_IMGS = {
     'busan':'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Gamcheon_Houses%2C_2024.jpg/1280px-Gamcheon_Houses%2C_2024.jpg',
     // Middle East
     'dubai':'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=900&h=500&fit=crop',
-    'abu dhabi':'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=900&h=500&fit=crop',
     'istanbul':'https://images.unsplash.com/photo-1541432901042-2d8bd64b4a9b?w=900&h=500&fit=crop',
     // Americas
     'new york':'https://images.unsplash.com/photo-1490644658840-3f2e3f8c5625?w=900&h=500&fit=crop',
@@ -3454,7 +3449,7 @@ window.CITY_IMG_ALTS = {
   'rotorua':[CITY_IMGS.rotorua, CITY_IMGS.taupo, CITY_IMGS.tongariro],
   'queenstown':[CITY_IMGS.queenstown, CITY_IMGS.wanaka, CITY_IMGS['milford sound']],
   'new zealand':[CITY_IMGS['new zealand'], CITY_IMGS.auckland, CITY_IMGS.queenstown, CITY_IMGS['milford sound']],
-  'dubai':[CITY_IMGS.dubai, CITY_IMGS['abu dhabi']],
+  'dubai':[CITY_IMGS.dubai],
   'singapore':[CITY_IMGS.singapore],
   'seoul':[CITY_IMGS.seoul, CITY_IMGS.busan],
   'maldives':[CITY_IMGS.maldives, CITY_IMGS['maldives-beach'], CITY_IMGS['maldives-snorkeling'], CITY_IMGS['maldives-water'], CITY_IMGS['maldives-local']],
@@ -3479,53 +3474,35 @@ function sameCityAlts(key) {
 }
 function getDayImage(day, idx) {
   if (day.imageUrl && !day.imageUrl.includes('loremflickr')) return day.imageUrl;
-  const tripDest = (plan?.trip?.name || plan?.rawPlan?.trip?.name || '').toLowerCase();
-  const seeds = [day.heroSeed, day.title, tripDest].filter(Boolean).map(s => s.toLowerCase());
-
+  // A built-in photo only for one of this trip's own places, whole-word matched
+  // (day-photos.js cityPhotoKeys); else a neutral gradient. Substring matching
+  // once put the Colosseum on a Porto day ("Riverside Romance" ~ "roma").
+  const DP = window.TripvaDayPhotos;
+  if (!DP || !DP.cityPhotoKeys) return '';
   function pickUnused(urls) {
     const fresh = urls.filter(u => !_usedDayImgs.has(u));
     const pick = fresh.length ? fresh[0] : urls[idx % urls.length];
     _usedDayImgs.add(pick);
     return pick;
   }
+  const key = DP.cityPhotoKeys(plan, day, Object.keys(CITY_IMGS))[0];
+  if (key) return pickUnused(sameCityAlts(key) || [CITY_IMGS[key]]);
+  return DP.NEUTRAL_DAY_BG;
+}
 
-  function findMatch(seed) {
-    if (sameCityAlts(seed)) return pickUnused(sameCityAlts(seed));
-    if (CITY_IMGS[seed]) return pickUnused([CITY_IMGS[seed]]);
-    for (const [key, url] of Object.entries(CITY_IMGS)) {
-      if (seed.includes(key) || key.includes(seed.split(/[-\s]/)[0])) {
-        if (sameCityAlts(key)) return pickUnused(sameCityAlts(key));
-        return pickUnused([url]);
-      }
-    }
-    const words = seed.split(/[-\s,&]+/).filter(w => w.length > 2);
-    for (const word of words) {
-      if (sameCityAlts(word)) return pickUnused(sameCityAlts(word));
-      if (CITY_IMGS[word]) return pickUnused([CITY_IMGS[word]]);
-      for (const [key, url] of Object.entries(CITY_IMGS)) {
-        if (key.includes(word) || word.includes(key)) {
-          if (sameCityAlts(key)) return pickUnused(sameCityAlts(key));
-          return pickUnused([url]);
-        }
-      }
-    }
-    return null;
+// A checked photo (upgradeTripImages) can land after a banner was painted with
+// the placeholder. Repaint every banner currently showing day i.
+function paintDayPhoto(i, img) {
+  const bg = `url('${img}')`;
+  const card = document.querySelector(`#dc-${i} .day-big-hero`);
+  if (card) card.style.backgroundImage = bg;
+  if (curSheetDay === i) {
+    for (const id of ['sheetHero', 'deskHero']) { const e = document.getElementById(id); if (e) e.style.backgroundImage = bg; }
   }
-
-  for (const seed of seeds) {
-    const img = findMatch(seed);
-    if (img) return img;
+  for (const id of ['nowFocusImg', 'liveHero']) {
+    const e = document.getElementById(id);
+    if (e && e.dataset && e.dataset.dayIdx === String(i)) e.style.backgroundImage = bg;
   }
-  const destKey = tripDest.split(/[-\s,&]+/).find(w => CITY_IMGS[w.toLowerCase()]);
-  if (destKey) return pickUnused([CITY_IMGS[destKey.toLowerCase()]]);
-  const fallbacks = [
-    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=900&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1530789253388-582c481c54b0?w=900&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?w=900&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=900&h=500&fit=crop',
-  ];
-  return pickUnused(fallbacks);
 }
 
 function probeHeroBg(el, idx) {
@@ -3741,17 +3718,7 @@ async function upgradeTripImages(){
       }
       if (!img || !(await loads(img))) { paintDayFallback(i); continue; }
       try { d.heroImg = img; } catch(e){}
-      const dc = document.querySelector(`#dc-${i} .day-big-hero`);
-      if (dc) dc.style.backgroundImage = `url('${img}')`;
-      try {
-        const info = (typeof getTripDateInfo === 'function') ? getTripDateInfo() : null;
-        const today = info && info.ymd;
-        const dYmd = d.date || (typeof inferDayDate === 'function' ? inferDayDate(d.day||(i+1)) : '');
-        if (today && dYmd === today) {
-          const f = document.getElementById('nowFocusImg');
-          if (f) f.style.backgroundImage = `url('${img}')`;
-        }
-      } catch(e){}
+      try { paintDayPhoto(i, img); } catch(e){}
     }
   } finally {
     _wikiUpgradeRunning = false;
@@ -4381,14 +4348,10 @@ function populateDashboard(p) {
         statBudgetEl.textContent='~RM '+_fmtBudgetCompact(_bt);
       }
     }
-    // Extract seed from heroSeed/destination, or fallback to extracting from trip name
-    const nameWords = (t.name||'').toLowerCase().split(/[\s,+-]+/).filter(w => w.length>2);
-    const _tripSeed = (t.heroSeed||t.destination||nameWords[0]||'').toLowerCase();
-    const heroImg=(t.imageUrl&&!t.imageUrl.includes('loremflickr')?t.imageUrl:null)||CITY_IMGS[_tripSeed]||(()=>{
-      if(!_tripSeed) return null;
-      for(const [c,u] of Object.entries(CITY_IMGS)){if(c && (_tripSeed.includes(c) || c.includes(_tripSeed)))return u;}
-      return null;
-    })();
+    // Built-in photo only for one of the trip's own places, whole-word matched
+    // (substring matching put other cities' landmarks on trips).
+    const _tripKey=(window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(CITY_IMGS))[0]:null;
+    const heroImg=(t.imageUrl&&!t.imageUrl.includes('loremflickr')?t.imageUrl:null)||(_tripKey?CITY_IMGS[_tripKey]:null);
     if(heroImg) { const _hEl=document.getElementById('tripHeroImg'); _hEl.style.backgroundImage=`url('${heroImg}')`; probeHeroBg(_hEl,0); }
   }
 
@@ -5300,8 +5263,9 @@ function renderLiveOps(){
   const timeline=day.timeline||[];
 
   // ── HERO ──
-  const heroImg=(day.imageUrl&&!day.imageUrl.includes('loremflickr')?day.imageUrl:null)||day.heroImg||((()=>{const seed=(day.heroSeed||'').toLowerCase();if(CITY_IMGS[seed])return CITY_IMGS[seed];for(const k of seed.split(/[,\s-]+/)){if(k.length>3&&CITY_IMGS[k])return CITY_IMGS[k];}return null;})())||'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=900&h=500&fit=crop';
-  if(el('liveHero')){el('liveHero').style.backgroundImage=`url('${heroImg}')`;probeHeroBg(el('liveHero'),day.day||0);}
+  const _liveIdx=Math.max(0,plan.days.indexOf(day));
+  const heroImg=(day.imageUrl&&!day.imageUrl.includes('loremflickr')?day.imageUrl:null)||day.heroImg||getDayImage(day,_liveIdx)||'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=900&h=500&fit=crop';
+  if(el('liveHero')){el('liveHero').dataset.dayIdx=String(_liveIdx);el('liveHero').style.backgroundImage=`url('${heroImg}')`;probeHeroBg(el('liveHero'),day.day||0);}
   const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const firstDayDate=plan.days[0]&&plan.days[0].date||'';
@@ -5557,10 +5521,12 @@ function renderFocus(plan, ymd, nowMins, currentIdx, day, timeline) {
                   `https://picsum.photos/seed/tripva-${(plan.trip&&plan.trip.destination||'trip').replace(/[^a-z0-9]/gi,'-')}/1200/800`;
   const focusImg = document.getElementById("nowFocusImg");
   if (focusImg) {
+    focusImg.dataset.dayIdx = String(Math.max(0, heroImgIdx)); // paintDayPhoto repaints it when this day's checked photo lands
     const next = `url('${heroImg}')`;
     if (focusImg.style.backgroundImage !== next) {
       focusImg.classList.add('swapping');
-      setTimeout(()=>{ focusImg.style.backgroundImage = next; focusImg.classList.remove('swapping'); }, 120);
+      // the checked photo may land during the 120 ms swap; never paint over it
+      setTimeout(()=>{ focusImg.style.backgroundImage = (imgDay && imgDay.heroImg) ? `url('${imgDay.heroImg}')` : next; focusImg.classList.remove('swapping'); }, 120);
     }
   }
 

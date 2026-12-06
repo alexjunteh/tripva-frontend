@@ -151,5 +151,57 @@
     return null;
   }
 
-  return { MAX_KM, placeName, countryOf, haversineKm, stopForDay, seedsForDay, searchUrl, pickFromResponse, pickDayPhoto };
+  // ── Built-in city photos (trip.html CITY_IMGS) ──
+  // A placeholder photo may only show one of this trip's own places. Keys are
+  // matched as whole words against the destination and map stops, never as
+  // substrings of a day title: "Riverside Romance" once matched "roma" and put
+  // the Colosseum on a Porto day.
+  const words1 = s => ' ' + String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  function tripOf(plan) { return plan && !plan.trip && plan.rawPlan ? plan.rawPlan : plan; }
+  // The trip's cities from its destination: "Trang, Krabi, Phuket and Hat Yai,
+  // Thailand" -> 4 cities + country. Map stops are hotels and sights, so they
+  // do not count cities.
+  function tripCities(t) {
+    const parts = String(t.destination || '').split(/,|&|\+|\/|\band\b/i).map(x => x.trim()).filter(Boolean);
+    const country = String(t.destination || '').includes(',') ? parts.pop() : '';
+    return { cities: parts, country };
+  }
+  // Ordered keys of `keys` a day may use, [] means NEUTRAL_DAY_BG:
+  // 1. a key naming the day's own place (heroSeed, the stop it is at, its
+  //    title and first highlights) that is also one of the trip's places;
+  // 2. on a one-city trip, the trip's places in the order they are named;
+  // 3. on a multi-city trip, only the country: a Trang day never borrows Phuket.
+  function cityPhotoKeys(plan, day, keys) {
+    const P = tripOf(plan) || {};
+    const t = P.trip || {};
+    const stops = (P.mapStops || []).map(s => s && s.name).filter(Boolean);
+    let places = words1([t.destination || ''].concat(stops).join(' | '));
+    if (!places.trim()) places = words1(t.name);
+    if (!places.trim()) return [];
+    const allowed = (keys || []).filter(k => k && !k.includes('-') && places.includes(words1(k)));
+    if (!allowed.length) return [];
+    const stop = stopForDay(P, (day && day.day) || 1, day && day.heroSeed);
+    const tiers = [
+      day && day.heroSeed,
+      stop && stop.name,
+      [day && day.title].concat((day && Array.isArray(day.highlights) ? day.highlights : []).slice(0, 3)).join(' '),
+    ].map(words1);
+    const pos = k => places.indexOf(words1(k));
+    const tierOf = k => tiers.findIndex(x => x.includes(words1(k)));
+    const own = allowed.filter(k => tierOf(k) >= 0).sort((a, b) => tierOf(a) - tierOf(b) || pos(a) - pos(b));
+    if (own.length) return own;
+    const { cities, country } = tripCities(t);
+    if (cities.length <= 1) return allowed.slice().sort((a, b) => pos(a) - pos(b));
+    return country ? allowed.filter(k => words1(k) === words1(country)) : [];
+  }
+  // Shown when no photo of this trip's place is known: a plain brand gradient.
+  // No quotes, brackets or spaces, so it is safe inside url('...').
+  const NEUTRAL_DAY_BG = 'data:image/svg+xml,' +
+    '%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%209%22%20preserveAspectRatio=%22none%22%3E' +
+    '%3ClinearGradient%20id=%22g%22%20x2=%221%22%20y2=%221%22%3E' +
+    '%3Cstop%20stop-color=%22%231a1040%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%232d1b69%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%230d0d1a%22/%3E' +
+    '%3C/linearGradient%3E%3Crect%20width=%2216%22%20height=%229%22%20fill=%22url%28%23g%29%22/%3E%3C/svg%3E';
+
+  return { MAX_KM, placeName, countryOf, haversineKm, stopForDay, seedsForDay, searchUrl, pickFromResponse, pickDayPhoto, cityPhotoKeys, NEUTRAL_DAY_BG };
 });
