@@ -1306,12 +1306,32 @@ function adjTrav(d) {
   document.getElementById('f-trav-lbl').textContent = travellers === 1 ? 'person' : 'people';
 }
 
+// ── Toast
+// A toast lifts above any fixed bottom action button on screen (the sticky
+// Generate button at 390 px) instead of painting over it; with none visible it
+// keeps its normal 30 px spot. Buttons above the lower 40% of the screen or
+// off screen are ignored so the toast never jumps to mid-page.
+const TOAST_BTN_SEL = '.sticky-btn-wrap .form-submit-btn, .sticky-cta.show .form-submit-btn';
+function _toastBottom(vh, rects) {
+  if (!(vh > 0) || !Array.isArray(rects)) return 30;
+  let top = Infinity;
+  for (const r of rects) {
+    if (!r || !(r.height > 0) || !(r.width > 0) || !Number.isFinite(r.top)) continue;
+    if (r.top < vh * 0.6 || r.top >= vh) continue;
+    top = Math.min(top, r.top);
+  }
+  return top === Infinity ? 30 : Math.max(30, Math.round(vh - top + 12));
+}
 function showToast(msg, dur) {
   const t = document.getElementById('toast');
   t.innerHTML = msg;
+  let rects = [];
+  try { rects = [...document.querySelectorAll(TOAST_BTN_SEL)].map(b => b.getBoundingClientRect()); } catch (e) {}
+  t.style.bottom = _toastBottom(window.innerHeight, rects) + 'px';
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), dur || 3000);
 }
+// ── end toast
 
 // ── Wait screen ────────────────────────────────────────────────────────────
 // A first plan takes ~35 s (skeleton ~13 s, then days in parallel). The bar
