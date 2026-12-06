@@ -67,3 +67,23 @@ test('the toast still hides after its duration', () => {
   timers.at(-1)[0]();
   assert.ok(!toast.classList.set.has('show'));
 });
+
+// Review round (Codex refute, 6 Dec): the spots screen has its own fixed
+// "Plan my trip" button; its toasts ("Already added", "10 custom spots max")
+// must lift above it too. Every selector part must match real markup.
+test('selector covers every fixed bottom action button in the page markup', () => {
+  const sel = plan.match(/const TOAST_BTN_SEL = '([^']+)'/);
+  assert.ok(sel, 'TOAST_BTN_SEL present');
+  assert.match(sel[1], /\.spot-footer \.spot-go-btn/, 'spots-screen Plan my trip button covered');
+  assert.match(sel[1], /\.sticky-btn-wrap \.form-submit-btn/, 'sticky Generate covered');
+  for (const cls of sel[1].match(/\.[a-z][\w-]*/g)) {
+    if (cls === '.show') continue;
+    assert.ok(plan.includes('class="' + cls.slice(1)) || new RegExp('class="[^"]*\\b' + cls.slice(1) + '\\b').test(plan), `${cls} exists in markup`);
+  }
+});
+
+test('phone turned sideways (844x390): Generate at the bottom is still cleared', () => {
+  const { api } = toastBlock();
+  const b = api._toastBottom(390, [{ top: 308, bottom: 360, height: 52, width: 760 }]);
+  assert.ok(390 - b <= 308 - 8, `toast bottom edge ${390 - b} clears button top 308`);
+});

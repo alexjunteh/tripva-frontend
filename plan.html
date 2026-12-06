@@ -1308,10 +1308,11 @@ function adjTrav(d) {
 
 // ── Toast
 // A toast lifts above any fixed bottom action button on screen (the sticky
-// Generate button at 390 px) instead of painting over it; with none visible it
-// keeps its normal 30 px spot. Buttons above the lower 40% of the screen or
-// off screen are ignored so the toast never jumps to mid-page.
-const TOAST_BTN_SEL = '.sticky-btn-wrap .form-submit-btn, .sticky-cta.show .form-submit-btn';
+// Generate button at 390 px, the spots screen's "Plan my trip") instead of
+// painting over it; with none visible it keeps its normal 30 px spot. Buttons
+// above the lower 40% of the screen or off screen are ignored so the toast
+// never jumps to mid-page; hidden screens measure 0 x 0 and are skipped.
+const TOAST_BTN_SEL = '.sticky-btn-wrap .form-submit-btn, .spot-footer .spot-go-btn';
 function _toastBottom(vh, rects) {
   if (!(vh > 0) || !Array.isArray(rects)) return 30;
   let top = Infinity;
