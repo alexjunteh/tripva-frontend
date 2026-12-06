@@ -145,6 +145,17 @@ test('the stop control is a 44 px target and the generator honours it', () => {
   assert.match(gen, /if \(window\._genUserStopped\) return;/);
 });
 
+// Review 6 Dec: a stop that lands while a chunk is in flight must not fall through
+// to "Connection ended early" over the form the visitor just went back to.
+test('after a stop, the stream loop leaves quietly before any interrupted screen', () => {
+  const gen = plan.slice(plan.indexOf('async function proceedToGeneration'), plan.indexOf('// ── SSE event handler'));
+  const loop = gen.slice(gen.indexOf('await reader.read()'));
+  const guard = loop.indexOf('if (window._genUserStopped) return;');
+  assert.ok(guard > 0, 'stop guard right after each read');
+  assert.ok(guard < loop.indexOf('buffer += decoder.decode'), 'guard runs before the chunk is handled');
+  assert.ok(guard < loop.indexOf("_showGenerationInterrupted('Connection ended early"), 'guard runs before the ended-early screen');
+});
+
 // Live preview 6 Dec: a 3-day trip read "2/10 days planned": [id^="gday-"] also
 // matched each card's gday-stat-N, gday-tl-N and gday-tl-load-N children.
 test('the day counter counts day cards, not every gday-* element', () => {
