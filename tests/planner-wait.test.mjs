@@ -29,12 +29,12 @@ function waitScreen({ now = () => 0 } = {}) {
   const s = plan.indexOf('// ── Wait screen');
   const e = plan.indexOf('// ── end wait screen');
   assert.ok(s > 0 && e > s, 'wait-screen block present');
-  const els = { genFill: { style: {} }, genElapsed: { textContent: '' }, genPicks: { hidden: true, innerHTML: '' } };
+  const els = { genFill: { style: {} }, genElapsed: { textContent: '' }, genPicks: { hidden: true, innerHTML: '' }, genStop: { hidden: true }, genScreen: { style: { display: 'flex' } }, planForm: { style: { display: 'none' } } };
   const tracked = []; const intervals = []; const listeners = {};
   const fakeWindow = { addEventListener: (t, fn) => { listeners[t] = fn; }, TripvaFunnel: { track: (step, x) => tracked.push([step, x]) } };
   const doc = { getElementById: id => els[id] || null };
   const fn = new Function('window', 'document', 'Date', 'setInterval', 'clearInterval', 'TripvaFunnel', 'esc', 'showToast', 'setTimeout',
-    plan.slice(s, e) + '; return { setProgress, setProgressCap, _startGenTicker, _stopGenTicker, _genElapsedText, _abandonBucket, _renderGenPicks, _blockField, NO_BUDGET_TEXT, GEN_TYPICAL_S };');
+    plan.slice(s, e) + '; return { setProgress, setProgressCap, _startGenTicker, _stopGenTicker, _genElapsedText, _abandonBucket, _renderGenPicks, _blockField, _stopGeneration, NO_BUDGET_TEXT, GEN_TYPICAL_S };');
   const api = fn(fakeWindow, doc, { now }, cb => { intervals.push(cb); return intervals.length; }, () => {}, fakeWindow.TripvaFunnel,
     v => String(v).replace(/</g, '&lt;'), () => {}, () => 0);
   return { api, els, tracked, intervals, listeners, fakeWindow };
@@ -117,4 +117,30 @@ test('funnel.js accepts the two client side events and sends their detail', () =
   const ok = F.track('trip_abandoned', { detail: '30-60s' }, { store, path: '/plan', backend: 'https://b.example', beacon: (u, b) => { sent.push([u, b]); return true; } });
   assert.equal(ok, true);
   assert.equal(sent.length, 1);
+});
+
+// NN/g (progress-indicators): waits over 10 s need a clearly marked way to stop.
+test('a visible stop returns to the filled form, aborts the request and records it', () => {
+  let t = 0; const { api, els, tracked, fakeWindow, listeners } = waitScreen({ now: () => t });
+  let aborted = 0; fakeWindow._genController = { abort: () => { aborted++; } };
+  api._startGenTicker();
+  assert.equal(els.genStop.hidden, false, 'stop shows while generating');
+  t = 14000; api._stopGeneration();
+  assert.equal(aborted, 1);
+  assert.equal(fakeWindow._genUserStopped, true, 'the catch block can tell a user stop from a network error');
+  assert.equal(els.genScreen.style.display, 'none');
+  assert.equal(els.planForm.style.display, '');
+  assert.equal(els.genStop.hidden, true);
+  assert.deepEqual(tracked, [['trip_abandoned', { detail: 'stopped-10-30s' }]]);
+  listeners.pagehide(); assert.equal(tracked.length, 1, 'leaving afterwards does not count twice');
+  api._stopGeneration(); assert.equal(aborted, 1, 'no-op once stopped');
+});
+
+test('the stop control is a 44 px target and the generator honours it', () => {
+  assert.match(plan, /<button[^>]*id="genStop"[^>]*>Change trip details<\/button>/);
+  assert.match(plan, /\.gen-stop\{[^}]*min-height:44px/);
+  const gen = plan.slice(plan.indexOf('async function proceedToGeneration'), plan.indexOf('// ── SSE event handler'));
+  assert.match(gen, /window\._genController = generationController/);
+  assert.match(gen, /window\._genUserStopped = false/);
+  assert.match(gen, /if \(window\._genUserStopped\) return;/);
 });

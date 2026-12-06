@@ -211,6 +211,8 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
 .gen-progress-fill{height:100%;background:linear-gradient(90deg,var(--purple),#95b8ff);border-radius:4px;transition:width .4s ease;width:0%}
 .gen-estimate{font-size:13px;color:rgba(255,255,255,.4);margin-top:8px;text-align:center}
 .gen-elapsed{font-size:12px;color:rgba(255,255,255,.45);margin-top:4px;text-align:center;font-variant-numeric:tabular-nums}
+.gen-stop{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;border:0;color:rgba(255,255,255,.55);font-size:13px;text-decoration:underline;cursor:pointer}
+.gen-stop:hover,.gen-stop:focus-visible{color:#fff}
 .gen-picks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px}
 .gen-picks-label{width:100%;text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4)}
 .gen-pick{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(124,106,247,.14);border:1px solid rgba(124,106,247,.35);color:rgba(255,255,255,.85)}
@@ -788,6 +790,7 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
     <div class="gen-progress-bar"><div class="gen-progress-fill" id="genFill"></div></div>
     <div class="gen-estimate" id="genEstimate">Routing your itinerary&#8230;</div>
     <div class="gen-elapsed" id="genElapsed" aria-live="off"></div>
+    <button type="button" class="gen-stop" id="genStop" hidden onclick="_stopGeneration()">Change trip details</button>
     <div class="gen-picks" id="genPicks" hidden></div>
     <div class="gen-trip-meta" id="genTripMeta" style="display:none"></div>
     <div id="genHotelsSection" style="display:none">
@@ -1338,10 +1341,25 @@ function _startGenTicker() {
     if (el) el.textContent = _genElapsedText(Math.round((Date.now() - _genT0) / 1000));
   };
   tick(); window._genTick = setInterval(tick, 400);
+  const stop = document.getElementById('genStop'); if (stop) stop.hidden = false;
 }
 function _stopGenTicker(clearText) {
   _genActive = false; clearInterval(window._genTick);
   const el = document.getElementById('genElapsed'); if (el && clearText) el.textContent = '';
+  const stop = document.getElementById('genStop'); if (stop) stop.hidden = true;
+}
+// The visitor stops the wait (wrong dates, changed mind): abort the stream and
+// go back to the form with every field still filled in.
+function _stopGeneration() {
+  if (!_genActive || window._generationCompleted) return;
+  const secs = (Date.now() - _genT0) / 1000;
+  window._genUserStopped = true;
+  _stopGenTicker(true);
+  try { clearTimeout(window._sseT60); clearTimeout(window._sseT120); clearTimeout(window._sseTFail); } catch (e) {}
+  try { if (window._genController) window._genController.abort(); } catch (e) {}
+  try { if (window.TripvaFunnel) TripvaFunnel.track('trip_abandoned', { detail: 'stopped-' + _abandonBucket(secs) }); } catch (e) {}
+  const gs = document.getElementById('genScreen'); if (gs) gs.style.display = 'none';
+  const form = document.getElementById('planForm'); if (form) form.style.display = '';
 }
 function _abandonBucket(s) { return s < 10 ? '0-10s' : s < 30 ? '10-30s' : s < 60 ? '30-60s' : s < 120 ? '60-120s' : '120s-plus'; }
 window.addEventListener('pagehide', () => {
@@ -2419,6 +2437,8 @@ async function proceedToGeneration() {
     document.getElementById('genEstimate').textContent = 'Still building \u2014 please wait\u2026';
   }, 120000);
   const generationController = new AbortController();
+  window._genController = generationController;
+  window._genUserStopped = false;
   window._sseTFail = setTimeout(() => generationController.abort(), 250000);
 
   if (window.TripvaFunnel) TripvaFunnel.track('trip_started', { detail: (destinations && destinations.length > 1) ? 'multi' : 'single' });
@@ -2474,6 +2494,7 @@ async function proceedToGeneration() {
     }
   } catch(err) {
     try { clearTimeout(window._sseT60); clearTimeout(window._sseT120); clearTimeout(window._sseTFail); } catch(e){}
+    if (window._genUserStopped) return;
     const message = err && err.name === 'AbortError'
       ? 'Planning took too long. Your partial draft is saved on this device.'
       : 'Connection interrupted. Your partial draft is saved on this device.';
