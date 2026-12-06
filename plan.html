@@ -38,7 +38,7 @@
   --shadow-card: 0 0 0 1px rgba(0,0,0,.06), 0 1px 2px -1px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.12);
   --shadow-elevated: 0 0 0 1px rgba(0,0,0,.08), 0 4px 12px -2px rgba(0,0,0,.14), 0 8px 24px rgba(0,0,0,.18);
   --shadow-purple: 0 0 0 1px rgba(124,106,247,.15), 0 4px 12px rgba(124,106,247,.25), 0 8px 24px rgba(124,106,247,.15);
---bg:#0a0a12;--surface:#13131a;--surface2:#1c1c28;--border:rgba(255,255,255,.08);--accent:#95b8ff;--purple:var(--purple);--muted:rgba(255,255,255,.38);--text:rgba(255,255,255,.92)
+--bg:#0a0a12;--surface:#13131a;--surface2:#1c1c28;--border:rgba(255,255,255,.08);--accent:#95b8ff;--purple:#7c6af7;--muted:rgba(255,255,255,.38);--text:rgba(255,255,255,.92)
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{scroll-padding-bottom:160px}
@@ -210,6 +210,11 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
 .gen-progress-bar{height:4px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
 .gen-progress-fill{height:100%;background:linear-gradient(90deg,var(--purple),#95b8ff);border-radius:4px;transition:width .4s ease;width:0%}
 .gen-estimate{font-size:13px;color:rgba(255,255,255,.4);margin-top:8px;text-align:center}
+.gen-elapsed{font-size:12px;color:rgba(255,255,255,.45);margin-top:4px;text-align:center;font-variant-numeric:tabular-nums}
+.gen-picks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px}
+.gen-picks-label{width:100%;text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+.gen-pick{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(124,106,247,.14);border:1px solid rgba(124,106,247,.35);color:rgba(255,255,255,.85)}
+.form-input.field-blocked{border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
 
 /* Skeleton trip meta */
 .gen-trip-meta{display:flex;flex-direction:column;gap:8px;padding:0 4px}
@@ -448,8 +453,8 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
       </div>
     </div>
     <div class="form-section">
-      <label class="form-label">Budget (total trip)</label>
-      <input class="form-input" id="f-budget" type="text" placeholder="e.g. $3000" autocomplete="off">
+      <label class="form-label" for="f-budget">Budget (total trip, optional)</label>
+      <input class="form-input" id="f-budget" type="text" placeholder="e.g. $3000 &middot; blank = mid-range" autocomplete="off">
     </div>
     <div class="form-section" id="transportSection">
       <label class="form-label">How are you getting there?</label>
@@ -782,6 +787,8 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
     </div>
     <div class="gen-progress-bar"><div class="gen-progress-fill" id="genFill"></div></div>
     <div class="gen-estimate" id="genEstimate">Routing your itinerary&#8230;</div>
+    <div class="gen-elapsed" id="genElapsed" aria-live="off"></div>
+    <div class="gen-picks" id="genPicks" hidden></div>
     <div class="gen-trip-meta" id="genTripMeta" style="display:none"></div>
     <div id="genHotelsSection" style="display:none">
       <div class="gen-section-label">Where you're staying</div>
@@ -920,6 +927,7 @@ function _persistProgressiveDraft() {
 
 function _showGenerationInterrupted(message) {
   try { clearTimeout(window._sseT60); clearTimeout(window._sseT120); clearTimeout(window._sseTFail); } catch(e){}
+  try { _stopGenTicker(true); } catch(e){}
   window._generationCompleted = false;
   const hasDraft = !!(_progressiveDraft && _progressiveDraft.rawPlan);
   const statusMessage = hasDraft
@@ -970,6 +978,7 @@ function _planLimitPrompt(status, body, signedIn) {
 // ── end daily limit
 function _showGenerationLimit(prompt) {
   try { clearTimeout(window._sseT60); clearTimeout(window._sseT120); clearTimeout(window._sseTFail); clearInterval(window._limitTick); } catch(e){}
+  try { _stopGenTicker(true); } catch(e){}
   window._generationCompleted = false;
   const screen = document.getElementById('genScreen');
   if (screen) screen.classList.add('gen-limit');
@@ -1300,9 +1309,72 @@ function showToast(msg, dur) {
   setTimeout(() => t.classList.remove('show'), dur || 3000);
 }
 
-function setProgress(pct) {
-  document.getElementById('genFill').style.width = pct + '%';
+// ── Wait screen ────────────────────────────────────────────────────────────
+// A first plan takes ~35 s (skeleton ~13 s, then days in parallel). The bar
+// only moves forward, creeps toward the next milestone between server events
+// so it never looks frozen, and the elapsed line says how long it has been
+// against an honest estimate. Leaving mid-wait sends trip_abandoned.
+const NO_BUDGET_TEXT = 'Flexible: no fixed total, plan a realistic mid-range trip';
+const GEN_TYPICAL_S = 40;
+let _genPct = 0, _genCap = 0, _genT0 = 0, _genActive = false;
+function _paintProgress() { const f = document.getElementById('genFill'); if (f) f.style.width = _genPct.toFixed(1) + '%'; }
+function setProgress(pct, opts) {
+  if (opts && opts.reset) { _genPct = 0; _genCap = 0; }
+  _genPct = Math.max(_genPct, Math.min(pct, 100));
+  _paintProgress();
 }
+function setProgressCap(cap) { _genCap = Math.max(_genCap, cap); }
+function _genElapsedText(s) {
+  if (s < GEN_TYPICAL_S + 5) return s + ' s \u00b7 usually ready in about ' + GEN_TYPICAL_S + ' s';
+  return s + ' s \u00b7 taking longer than usual, still working';
+}
+function _startGenTicker() {
+  _genT0 = Date.now(); _genActive = true;
+  clearInterval(window._genTick);
+  const el = document.getElementById('genElapsed');
+  const tick = () => {
+    if (!_genActive) { clearInterval(window._genTick); return; }
+    if (_genPct < _genCap) { _genPct = Math.min(_genCap, _genPct + Math.max(0.12, (_genCap - _genPct) * 0.035)); _paintProgress(); }
+    if (el) el.textContent = _genElapsedText(Math.round((Date.now() - _genT0) / 1000));
+  };
+  tick(); window._genTick = setInterval(tick, 400);
+}
+function _stopGenTicker(clearText) {
+  _genActive = false; clearInterval(window._genTick);
+  const el = document.getElementById('genElapsed'); if (el && clearText) el.textContent = '';
+}
+function _abandonBucket(s) { return s < 10 ? '0-10s' : s < 30 ? '10-30s' : s < 60 ? '30-60s' : s < 120 ? '60-120s' : '120s-plus'; }
+window.addEventListener('pagehide', () => {
+  if (!_genActive || window._generationCompleted) return;
+  _genActive = false;
+  try { if (window.TripvaFunnel) TripvaFunnel.track('trip_abandoned', { detail: _abandonBucket((Date.now() - _genT0) / 1000) }); } catch (e) {}
+});
+function _renderGenPicks(spots, interests) {
+  const box = document.getElementById('genPicks'); if (!box) return;
+  const names = (spots || []).map(s => s && s.name).filter(Boolean).slice(0, 6);
+  const list = names.length ? names : (interests || []).slice(0, 6);
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="gen-picks-label">' + (names.length ? 'Building around your picks' : 'Built for what you like') + '</div>'
+    + list.map(n => '<span class="gen-pick">' + esc(String(n)) + '</span>').join('');
+  box.hidden = false;
+}
+// A required field is missing: take the visitor to it (the toast alone left
+// them hunting) and record which field stopped them (form_blocked).
+function _blockField(id, msg, detail) {
+  showToast(msg);
+  const el = document.getElementById(id);
+  if (el) {
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    if (el.classList.contains('form-input')) {
+      el.classList.add('field-blocked');
+      setTimeout(() => el.classList.remove('field-blocked'), 2500);
+      try { el.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+  try { if (window.TripvaFunnel) TripvaFunnel.track('form_blocked', { detail }); } catch (e) {}
+  return false;
+}
+// ── end wait screen
 
 function addLog(icon, text, cls) {
   const el = document.createElement('div');
@@ -2293,14 +2365,13 @@ async function submitTrip() {
   const interests = [...document.querySelectorAll('#f-interests .chip-int.sel')].map(el => el.dataset.v);
   const archData = gatherArchetypeData();
 
-  if (!dest) { showToast('&#9888; Where are you going?'); return; }
-  if (!start || !end) { showToast('&#9888; Pick your travel dates'); return; }
-  if (end < start) { showToast('&#9888; End date must be after start date'); return; }
-  if (!budget) { showToast('&#9888; Enter your budget'); return; }
-  if (!interests.length) { showToast('&#9888; Pick at least one interest'); return; }
+  if (!dest) return _blockField('f-dest', '&#9888; Where are you going?', 'dest');
+  if (!start || !end) return _blockField(!start ? 'f-start' : 'f-end', '&#9888; Pick your travel dates', 'dates');
+  if (end < start) return _blockField('f-end', '&#9888; End date must be after start date', 'dates_order');
+  if (!interests.length) return _blockField('f-interests', '&#9888; Pick at least one interest', 'interests');
 
   // Store form values and let spot selector intercept before generation
-  _spotInput = { dest, destinations, start, end, budget, style, home, interests, archData, bookingAnchors: _bookingAnchors.length ? [..._bookingAnchors] : null, transport: _planTransport };
+  _spotInput = { dest, destinations, start, end, budget: budget || NO_BUDGET_TEXT, style, home, interests, archData, bookingAnchors: _bookingAnchors.length ? [..._bookingAnchors] : null, transport: _planTransport };
   const primaryDest = (_destinations[0] || dest).trim();
   maybeShowFlightSearch(dest, primaryDest);
 }
@@ -2317,8 +2388,11 @@ async function proceedToGeneration() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   document.getElementById('genDest').textContent = dest;
   document.getElementById('genDates').textContent = start + ' \u2192 ' + end;
-  document.getElementById('genEstimate').textContent = 'Routing your itinerary\u2026';
-  setProgress(5);
+  document.getElementById('genEstimate').textContent = 'Designing your route\u2026';
+  setProgress(3, { reset: true });
+  setProgressCap(27);
+  _renderGenPicks(selectedSpots, interests);
+  _startGenTicker();
 
   // Clear previous
   document.getElementById('genTripMeta').innerHTML = '';
@@ -2416,8 +2490,6 @@ function handleSSEEvent(evt, logRoute, logDays) {
     case 'start':
       // genDest/genDates already set in submitTrip before SSE starts
       document.getElementById('genEstimate').textContent = 'Designing your route\u2026';
-      setProgress(5);
-      addLog('\u23F3', 'AI is planning your trip\u2026', 'active');
       break;
 
     case 'skeleton': {
@@ -2471,18 +2543,21 @@ function handleSSEEvent(evt, logRoute, logDays) {
 
       logRoute.className = 'gen-log-item done';
       logRoute.querySelector('.gen-log-icon').textContent = '✓';
+      logDays.className = 'gen-log-item active';
+      const picks = document.getElementById('genPicks'); if (picks) picks.hidden = true;
       setProgress(30);
+      setProgressCap(80);
       break;
     }
 
     case 'progress': {
       const msg = evt.message || 'Building\u2026';
       document.getElementById('genEstimate').textContent = msg;
-      // Also update the log
-      if (logDays) {
+      // The days line follows the server once the route exists (before that
+      // it would just repeat "Designing your route").
+      if (logDays && logRoute && logRoute.classList.contains('done')) {
         logDays.querySelector('span:last-child').textContent = msg;
       }
-      setProgress(35);
       break;
     }
 
@@ -2548,12 +2623,14 @@ function handleSSEEvent(evt, logRoute, logDays) {
       const filledDays = document.querySelectorAll('.gen-day-card.ready').length;
       const prog = 30 + Math.round((filledDays / Math.max(totalDays, 1)) * 55);
       setProgress(Math.min(prog, 90));
+      setProgressCap(Math.min(prog + 8, 95));
       document.getElementById('genEstimate').textContent = filledDays + '/' + totalDays + ' days planned\u2026';
       break;
     }
 
     case 'done': {
       try { clearTimeout(window._sseT60); clearTimeout(window._sseT120); clearTimeout(window._sseTFail); } catch(e){}
+      _stopGenTicker(false);
       setProgress(100);
       document.getElementById('genEstimate').textContent = '✨ Trip ready!';
       logDays.className = 'gen-log-item done';

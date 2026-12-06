@@ -16,7 +16,9 @@
   var ONCE_PREFIX = 'tripva_funnel_once:';
   var BACKEND = 'https://tripai-backend.vercel.app';
   var ANON_RE = /^[A-Za-z0-9-]{16,64}$/;
-  var STEPS = ['landed', 'planner_opened', 'trip_started', 'signup_prompt_shown', 'signup_started', 'signed_in', 'trip_saved'];
+  var STEPS = ['landed', 'planner_opened', 'trip_started', 'signup_prompt_shown', 'signup_started', 'signed_in', 'trip_saved',
+    // Side events (off the ladder): which field blocked the form, how long the wait screen was watched before leaving.
+    'form_blocked', 'trip_abandoned'];
   // Email sign-in needs custom SMTP: Supabase's built-in mailer only delivers
   // to team addresses (2 an hour). Turn this on once SMTP is set up.
   var EMAIL_SIGNIN = false;
