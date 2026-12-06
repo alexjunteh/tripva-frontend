@@ -2640,7 +2640,7 @@ function handleSSEEvent(evt, logRoute, logDays) {
       }
 
       // Progress
-      const totalDays = document.querySelectorAll('[id^="gday-"]').length;
+      const totalDays = document.querySelectorAll('.gen-day-card').length;
       const filledDays = document.querySelectorAll('.gen-day-card.ready').length;
       const prog = 30 + Math.round((filledDays / Math.max(totalDays, 1)) * 55);
       setProgress(Math.min(prog, 90));

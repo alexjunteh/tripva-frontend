@@ -144,3 +144,11 @@ test('the stop control is a 44 px target and the generator honours it', () => {
   assert.match(gen, /window\._genUserStopped = false/);
   assert.match(gen, /if \(window\._genUserStopped\) return;/);
 });
+
+// Live preview 6 Dec: a 3-day trip read "2/10 days planned": [id^="gday-"] also
+// matched each card's gday-stat-N, gday-tl-N and gday-tl-load-N children.
+test('the day counter counts day cards, not every gday-* element', () => {
+  const day = plan.slice(plan.indexOf("case 'day':"), plan.indexOf("days planned"));
+  assert.doesNotMatch(day, /\[id\^="gday-"\]/);
+  assert.match(day, /const totalDays = document\.querySelectorAll\('\.gen-day-card'\)\.length/);
+});
