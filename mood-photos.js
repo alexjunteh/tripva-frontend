@@ -1248,27 +1248,66 @@
   const norm = s => ' ' + String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
   // Other places that share a word with a city we have ("Porto Alegre" is in
-  // Brazil, "London, Ontario" is in Canada). They are removed before matching,
-  // so those trips get no mood photo rather than the wrong city's.
+  // Brazil, "London, Ontario" is in Canada). A name inside one of these never
+  // counts, so those trips get no mood photo rather than the wrong city's.
   const LOOKALIKES = ['porto alegre', 'porto seguro', 'porto velho', 'porto rico', 'porto cervo',
     'porto santo', 'porto novo', 'porto moniz', 'porto heli', 'porto katsiki',
-    'new london', 'london ontario', 'london kentucky', 'london ky', 'london ohio',
-    'paris texas', 'paris tx', 'paris tennessee', 'paris tn', 'paris ontario', 'paris kentucky',
-    'rome georgia', 'rome ga', 'rome new york', 'rome ny', 'new rome',
-    'new tokyo', 'mexico city ny', 'new amsterdam', 'amsterdam new york', 'amsterdam ny',
-    'lisbon ohio', 'lisbon maine', 'lisbon new hampshire'];
+    'new london', 'london ontario', 'london kentucky', 'london ohio',
+    'paris texas', 'paris tennessee', 'paris ontario', 'paris kentucky', 'paris arkansas',
+    'rome georgia', 'rome new york', 'new rome', 'new tokyo', 'new amsterdam',
+    'amsterdam new york', 'lisbon ohio', 'lisbon maine', 'lisbon new hampshire',
+    'barcelona venezuela', 'puerto barcelona'];
+  // "City, <region>": the region must be the city's own (or another city we
+  // know, as in "Tokyo, Kyoto"); "London, ON" or "Paris, Lyon" gets no photo.
+  const REGION_OK = {
+    tokyo: ['japan', 'jp'], kyoto: ['japan', 'jp'], osaka: ['japan', 'jp'],
+    paris: ['france', 'fr', 'ile de france'], bali: ['indonesia', 'id', 'ubud', 'seminyak', 'canggu', 'uluwatu', 'kuta', 'nusa'],
+    phuket: ['thailand', 'th'], bangkok: ['thailand', 'th'], barcelona: ['spain', 'es', 'catalonia', 'catalunya'],
+    seoul: ['south korea', 'korea', 'kr'], santorini: ['greece', 'gr', 'cyclades', 'thira', 'oia', 'fira'],
+    'new york': ['ny', 'nyc', 'usa', 'us', 'united states', 'new york', 'manhattan', 'brooklyn'],
+    amsterdam: ['netherlands', 'the netherlands', 'nl', 'holland'], dubai: ['uae', 'united arab emirates', 'ae'],
+    'mexico city': ['mexico', 'mx', 'cdmx'], lisbon: ['portugal', 'pt'], porto: ['portugal', 'pt'],
+    rome: ['italy', 'it', 'lazio'], london: ['uk', 'united kingdom', 'england', 'gb', 'great britain'],
+    singapore: ['sg'], istanbul: ['turkey', 'turkiye', 'tr'],
+  };
+  const lower = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/ı/g, 'i');
+  // Words separated by single spaces, commas kept as their own token.
+  const toks = s => lower(s).replace(/,/g, ' , ').replace(/[^a-z0-9,]+/g, ' ').trim();
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const phrase = p => toks(p).split(' ').map(esc).join(' (?:, )?');
+  const LOOK_RE = new RegExp('(?:^| )(?:' + LOOKALIKES.map(phrase).join('|') + ')(?= |$)', 'g');
+  // Every accepted position of `key` in `text` (word index order), or [].
+  function hits(text, key) {
+    let t = ' ' + toks(text) + ' ';
+    t = t.replace(LOOK_RE, m => ' ' + '~'.repeat(Math.max(1, m.length - 1)));
+    const re = new RegExp(' ' + phrase(key) + '(?= )', 'g');
+    const out = [];
+    let m;
+    while ((m = re.exec(t))) {
+      const rest = t.slice(m.index + m[0].length);
+      const seg = (rest.match(/^ , ([^,]*)/) || [])[1];
+      const ok = seg === undefined || !seg.trim() || /^\d/.test(seg) || !REGION_OK[key] ||
+        REGION_OK[key].concat(Object.keys(SETS)).some(r => (' ' + seg + ' ').startsWith(' ' + toks(r) + ' '));
+      if (ok) out.push(m.index);
+    }
+    return out;
+  }
+  // The key appears in the text but only as a look-alike or with another region.
+  function blocked(text, key) {
+    const t = ' ' + toks(text) + ' ';
+    return new RegExp(' ' + phrase(key) + '(?= )').test(t) && !hits(text, key).length;
+  }
   // The set for a destination text ("Tokyo, Japan", "5 days in New York"):
   // a key counts only as a whole word; the place named first wins, and on a
-  // tie the longer name ("new york" over a shorter key inside it).
+  // tie the longer name.
   function keyForText(text) {
-    let t = norm(text);
-    for (const l of LOOKALIKES) t = t.split(norm(l)).join(' ~ ');
     let best = null, bestAt = Infinity;
     for (const k of Object.keys(SETS)) {
       if (!SETS[k].length) continue;
-      const at = t.indexOf(norm(k));
-      if (at < 0) continue;
-      if (at < bestAt || (at === bestAt && k.length > best.length)) { best = k; bestAt = at; }
+      const h = hits(text, k);
+      if (!h.length) continue;
+      if (h[0] < bestAt || (h[0] === bestAt && k.length > best.length)) { best = k; bestAt = h[0]; }
     }
     return best;
   }
@@ -1282,5 +1321,5 @@
     if (!p) return '';
     return 'Photo: ' + p.c + ' / ' + (p.s === 'pexels' ? 'Pexels' : 'Unsplash');
   }
-  return { SETS, keyForText, photo, credit };
+  return { SETS, keyForText, blocked, photo, credit };
 });

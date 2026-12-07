@@ -3491,11 +3491,16 @@ function getDayImage(day, idx) {
   }
   // City mood set (mood-photos.js): several checked photos of the trip's own
   // city, so days don't repeat one picture. Same whole-word city match.
+  // A key the destination names only as a look-alike ("Porto Alegre",
+  // "London, ON") is dropped, for mood and built-in photos alike.
   const MP = window.TripvaMoodPhotos;
+  const _t = (plan && plan.trip) || {};
+  const _dest = _t.destination || _t.name || '';
+  const notBlocked = k => !(MP && MP.blocked && MP.blocked(_dest, k));
   const moodKeys = MP ? Object.keys(MP.SETS).filter(k => MP.SETS[k].length) : [];
-  const mk = moodKeys.length ? DP.cityPhotoKeys(plan, day, moodKeys)[0] : null;
+  const mk = moodKeys.length ? DP.cityPhotoKeys(plan, day, moodKeys).filter(notBlocked)[0] : null;
   if (mk) return pickUnused(MP.SETS[mk].map(p => p.u));
-  const key = DP.cityPhotoKeys(plan, day, Object.keys(CITY_IMGS))[0];
+  const key = DP.cityPhotoKeys(plan, day, Object.keys(CITY_IMGS)).filter(notBlocked)[0];
   if (key) return pickUnused(sameCityAlts(key) || [CITY_IMGS[key]]);
   return DP.NEUTRAL_DAY_BG;
 }
@@ -4370,15 +4375,21 @@ function populateDashboard(p) {
     // (substring matching put other cities' landmarks on trips).
     const _tripKey=(window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(CITY_IMGS))[0]:null;
     const _MP=window.TripvaMoodPhotos;
-    const _moodKey=_MP?(((window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(_MP.SETS).filter(k=>_MP.SETS[k].length))[0]:null)||_MP.keyForText(t.destination||t.name||'')):null;
+    const _cdest=t.destination||t.name||'';
+    const _moodKey=_MP?(((window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(_MP.SETS).filter(k=>_MP.SETS[k].length)).filter(k=>!_MP.blocked(_cdest,k))[0]:null)||_MP.keyForText(_cdest)):null;
     const _mood=(_MP&&_moodKey)?_MP.photo(_moodKey,0):null;
     const _own=(t.imageUrl&&!t.imageUrl.includes('loremflickr'))?t.imageUrl:null;
     const heroImg=_own||(_mood?_mood.u:null)||(_tripKey?CITY_IMGS[_tripKey]:null);
     const _hEl=document.getElementById('tripHeroImg');
-    if(heroImg) { _hEl.style.backgroundImage=`url('${heroImg}')`; probeHeroBg(_hEl,0); }
-    _hEl.classList.toggle('is-mood', !_own && !!_mood);
+    if(_hEl){
+      if(heroImg) { _hEl.style.backgroundImage=`url('${heroImg}')`; probeHeroBg(_hEl,0); }
+      _hEl.classList.toggle('is-mood', !_own && !!_mood);
+    }
     const _cr=document.getElementById('tripHeroCredit');
-    if(_cr){ if(!_own&&_mood){ _cr.textContent=_MP.credit(_mood); _cr.href=_mood.p; _cr.hidden=false; } else { _cr.hidden=true; } }
+    if(_cr){ if(_hEl&&!_own&&_mood){ _cr.textContent=_MP.credit(_mood); _cr.href=_mood.p; _cr.hidden=false;
+        // If the photo fails to load the gradient replaces it: drop its credit too.
+        const _pr=new Image(); _pr.onerror=()=>{ _cr.hidden=true; _hEl.classList.remove('is-mood'); }; _pr.src=_mood.u;
+      } else { _cr.hidden=true; } }
   }
 
   // ── DAYS + STRIP ──
@@ -5544,7 +5555,6 @@ function renderFocus(plan, ymd, nowMins, currentIdx, day, timeline) {
                   (imgDay && imgDay.imageUrl && !imgDay.imageUrl.includes('loremflickr') ? imgDay.imageUrl : '') ||
                   (typeof getDayImage === 'function' ? getDayImage(imgDay || {}, Math.max(0, heroImgIdx)) : '') ||
                   (plan.trip && plan.trip.heroImg) ||
-                  (window.TripvaMoodPhotos && (TripvaMoodPhotos.photo(TripvaMoodPhotos.keyForText(plan.trip && plan.trip.destination), Math.max(0, heroImgIdx)) || {}).u) ||
                   (window.TripvaDayPhotos ? TripvaDayPhotos.NEUTRAL_DAY_BG : '');
   const focusImg = document.getElementById("nowFocusImg");
   if (focusImg) {
@@ -5953,14 +5963,12 @@ function renderDaySheet(idx) {
   const heroEl=document.getElementById('sheetHero');
   heroEl.style.backgroundImage=`url('${imgUrl}')`;
   probeHeroBg(heroEl, idx);
-  // A random placeholder (loremflickr/picsum) is never shown: use the city's
-  // checked mood photo for this day, else the neutral banner. (It used to
-  // search Unsplash by the day title, which returned other places.)
+  // A random placeholder (loremflickr/picsum) is never shown: the day gets
+  // what its card gets without one (its city's checked photo, else neutral).
+  // It used to search Unsplash by the day title, which returned other places.
   if (imgUrl.includes('loremflickr') || imgUrl.includes('picsum')) {
-    const MP = window.TripvaMoodPhotos;
-    const mk = MP ? MP.keyForText(_planDestination() || (plan?.trip?.destination || '')) : null;
-    const mp = mk ? MP.photo(mk, idx) : null;
-    heroEl.style.backgroundImage = `url('${mp ? mp.u : window.TripvaDayPhotos.NEUTRAL_DAY_BG}')`;
+    const alt = getDayImage(Object.assign({}, d, { imageUrl: '' }), idx);
+    heroEl.style.backgroundImage = alt ? `url('${alt}')` : 'none';
   }
   document.getElementById('sheetBadge').textContent=`Day ${d.day} · ${formatDayDate(d.day)}`;
   document.getElementById('sheetTitle').textContent=(d.emoji||'📅')+' '+(d.title||'');

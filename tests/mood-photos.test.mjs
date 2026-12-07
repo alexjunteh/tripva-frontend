@@ -46,6 +46,9 @@ test('destination text picks its own city as a whole word, never a look-alike', 
     'Kyoto then Tokyo': 'kyoto', 'Tokyo and Kyoto': 'tokyo', 'İstanbul, Türkiye': 'istanbul',
     'Romania road trip': null, 'Porto Alegre, Brazil': null, 'Porto Seguro': null,
     'London, Ontario': null, 'New London, CT': null, 'Paris, Texas': null, 'Rome, Georgia': null,
+    'London, ON': null, 'Paris, Arkansas': null, 'Barcelona, Venezuela': null, 'Rome, GA': null,
+    'London, UK': 'london', 'Tokyo, Kyoto': 'tokyo', 'New York, NY': 'new york', 'Bali, Ubud': 'bali',
+    'Tokyo, 5 days': 'tokyo', 'Mexico City, CDMX': 'mexico city',
     'Balikpapan': null, 'Osakan cuisine tour': null, 'Parisian cafés in Montreal': null,
     'São Paulo': null, '': null, undefined: null,
   };
@@ -111,4 +114,51 @@ test('trip cover and planner wait screen show the credit with the mood photo', (
   assert.match(paint, /MP\.credit\(p\)/);
   assert.match(paint, /keyForText\(dest\)/);
   assert.match(planHtml, /_paintGenHero\(dest\);/);
+});
+
+// Behaviour of the real getDayImage with the real day-photos.js + mood-photos.js.
+function loadDayImage(plan) {
+  const imgsStart = html.indexOf('window.CITY_IMGS = {');
+  const altsStart = html.indexOf('window.CITY_IMG_ALTS = {');
+  const imgsSrc = html.slice(imgsStart, html.indexOf('};', altsStart) + 2)
+    .replace('window.CITY_IMGS = {', 'var CITY_IMGS = window.CITY_IMGS = {')
+    .replace('window.CITY_IMG_ALTS = {', 'var CITY_IMG_ALTS = window.CITY_IMG_ALTS = {');
+  const src = imgsSrc + '\n' + fn(html, 'function sameCityAlts(') + '\n' + fn(html, 'function getDayImage(') +
+    '\nreturn { getDayImage, CITY_IMGS, CITY_IMG_ALTS };';
+  return new Function('window', 'plan', '_usedDayImgs', src)({ TripvaDayPhotos: DP, TripvaMoodPhotos: MP }, plan, new Set());
+}
+const d = (n, title = 'Day ' + n) => ({ day: n, title, heroSeed: '', highlights: [], imageUrl: '' });
+const isNeutral = u => /^data:image\/svg\+xml,/.test(u);
+
+test('look-alike destinations get neither the mood set nor the built-in photo of the other city', () => {
+  for (const [dest, stop, key] of [['Porto Alegre, Brazil', 'Porto Alegre', 'porto'], ['Rome, Georgia', 'Rome', 'rome'],
+    ['London, ON', 'London', 'london'], ['Paris, Texas', 'Paris', 'paris'], ['Barcelona, Venezuela', 'Barcelona', 'barcelona']]) {
+    const plan = { trip: { destination: dest }, mapStops: [{ name: stop, day: 1 }], days: [d(1), d(2)] };
+    const { getDayImage, CITY_IMGS, CITY_IMG_ALTS } = loadDayImage(plan);
+    const wrong = new Set([...(MP.SETS[key] || []).map(p => p.u), CITY_IMGS[key], ...((CITY_IMG_ALTS || {})[key] || [])].filter(Boolean));
+    plan.days.forEach((x, i) => {
+      const u = getDayImage(x, i);
+      assert.ok(!wrong.has(u), `${dest} day ${x.day} got a ${key} photo`);
+      assert.ok(isNeutral(u), `${dest} day ${x.day} should be neutral, got ${u.slice(0, 60)}`);
+    });
+  }
+});
+
+test('a multi-city trip shows each day its own city', () => {
+  const plan = { trip: { destination: 'Tokyo, Kyoto' },
+    mapStops: [{ name: 'Tokyo', day: 1 }, { name: 'Tokyo', day: 2 }, { name: 'Kyoto', day: 3 }, { name: 'Kyoto', day: 4 }],
+    days: [d(1, 'Arrive in Tokyo'), d(2, 'Tokyo neon'), d(3, 'Train to Kyoto'), d(4, 'Kyoto temples')] };
+  const { getDayImage } = loadDayImage(plan);
+  const tokyo = new Set(MP.SETS.tokyo.map(p => p.u)), kyoto = new Set(MP.SETS.kyoto.map(p => p.u));
+  const got = plan.days.map((x, i) => getDayImage(x, i));
+  assert.ok(tokyo.has(got[0]) && tokyo.has(got[1]), 'Tokyo days');
+  assert.ok(kyoto.has(got[2]) && kyoto.has(got[3]), 'Kyoto days');
+});
+
+test('a day with its own photo keeps it; the day sheet reuses the per-day logic for placeholders', () => {
+  const plan = { trip: { destination: 'Tokyo, Japan' }, mapStops: [], days: [Object.assign(d(1), { imageUrl: 'https://upload.wikimedia.org/x.jpg' })] };
+  assert.equal(loadDayImage(plan).getDayImage(plan.days[0], 0), 'https://upload.wikimedia.org/x.jpg');
+  const sheet = fn(html, 'function renderDaySheet(');
+  assert.match(sheet, /getDayImage\(Object\.assign\(\{\}, d, \{ imageUrl: '' \}\), idx\)/);
+  assert.doesNotMatch(sheet, /keyForText|_fetchUnsplashPhoto/);
 });
