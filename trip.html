@@ -4373,7 +4373,7 @@ function populateDashboard(p) {
     }
     // Built-in photo only for one of the trip's own places, whole-word matched
     // (substring matching put other cities' landmarks on trips).
-    const _tripKey=(window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(CITY_IMGS))[0]:null;
+    const _tripKey=(window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(CITY_IMGS)).filter(k=>!(window.TripvaMoodPhotos&&TripvaMoodPhotos.blocked(t.destination||t.name||'',k)))[0]:null;
     const _MP=window.TripvaMoodPhotos;
     const _cdest=t.destination||t.name||'';
     const _moodKey=_MP?(((window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(_MP.SETS).filter(k=>_MP.SETS[k].length)).filter(k=>!_MP.blocked(_cdest,k))[0]:null)||_MP.keyForText(_cdest)):null;

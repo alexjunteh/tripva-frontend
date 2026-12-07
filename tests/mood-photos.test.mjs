@@ -162,3 +162,11 @@ test('a day with its own photo keeps it; the day sheet reuses the per-day logic 
   assert.match(sheet, /getDayImage\(Object\.assign\(\{\}, d, \{ imageUrl: '' \}\), idx\)/);
   assert.doesNotMatch(sheet, /keyForText|_fetchUnsplashPhoto/);
 });
+
+test('every city lookup in trip.html drops look-alike keys (cover, banners)', () => {
+  // Live probe 7 Dec 2026: a Porto Alegre trip's cover showed the built-in Porto photo
+  // because one cityPhotoKeys call skipped the look-alike guard.
+  const calls = [...html.matchAll(/cityPhotoKeys\([^;]*?\)(\.filter\([^;]*?\))?\[0\]/g)];
+  assert.ok(calls.length >= 4, `found ${calls.length} lookups`);
+  for (const c of calls) assert.ok(c[1] && /blocked|notBlocked/.test(c[1]), 'unguarded: ' + c[0].slice(0, 120));
+});
