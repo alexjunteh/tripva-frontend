@@ -254,6 +254,9 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
 /* Hero */
 .trip-hero{position:relative;overflow:hidden;padding:56px 20px 30px;text-align:center;background:var(--surface)}
 .trip-hero-img{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.2;transition:opacity .5s}
+.trip-hero-img.is-mood{opacity:.5}
+.trip-hero-credit{position:absolute;right:10px;bottom:6px;z-index:2;font-size:10px;color:rgba(255,255,255,.55);text-decoration:none}
+.trip-hero-credit[hidden]{display:none}
 .trip-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.7) 0%,rgba(0,0,0,0.25) 45%,transparent 75%)}
 .hero-edit-btn{position:absolute;top:14px;right:14px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:6px 12px;border-radius:14px;font-size:12px;cursor:pointer;font-weight:600;z-index:1}
 .trip-emoji{font-size:52px;position:relative;z-index:1;margin-bottom:8px;line-height:1;display:block}
@@ -1604,6 +1607,7 @@ body.fab-suppressed .fab-wrap{opacity:0;pointer-events:none}
 <script defer src="/assets/click-track.js?v=20261127"></script>
 <script src="demo-trips.js?v=20261127-stops"></script>
 <script src="day-photos.js?v=20261206-1"></script>
+<script src="mood-photos.js?v=20261207-1"></script>
 </head>
 <body>
 
@@ -1767,6 +1771,7 @@ body.fab-suppressed .fab-wrap{opacity:0;pointer-events:none}
     <div class="trip-hero" id="tripHero">
       <div class="trip-hero-img" id="tripHeroImg"></div>
       <div class="trip-hero-grad"></div>
+      <a class="trip-hero-credit" id="tripHeroCredit" target="_blank" rel="noopener" hidden></a>
       <button class="hero-edit-btn" onclick="openEditModal()">Edit ✏️</button>
       <button class="hero-edit-btn" style="left:14px;right:auto;background:rgba(124,106,247,.15);border-color:rgba(124,106,247,.3);color:var(--accent2)" onclick="goNewTrip()">✨ New Trip</button>
       <span class="trip-emoji" id="tripEmoji">🌍</span>
@@ -2999,10 +3004,10 @@ async function _buildDestGallery(gridEl, errEl, dest, maxCards, append) {
     const cardEl = document.getElementById(c.id);
     if (!cardEl) return;
     const wrap = cardEl.querySelector('.spot-card-img-wrap');
-    let url = await _fetchUnsplashPhoto(`${c.name} ${dest}`);
-    if (!url) url = await _fetchPexelsPhoto(`${c.name} ${dest}`);
-    if (!url) url = await _fetchWikiLeadPhoto(c.name);
-    if (!url) url = c.wikiImg;
+    // Photo rule (7 Dec 2026): a photo that names a place must be that place.
+    // Only the place's own article photo; stock search hits were the wrong
+    // place in 12 of 15 tests, so no Unsplash/Pexels here.
+    const url = c.wikiImg || null;
     if (!url) {
       wrap.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(124,106,247,.18),rgba(149,181,255,.12));font-size:32px">📍</div>';
       return;
@@ -3070,10 +3075,9 @@ async function _populateSpotsPhotos(container, dest) {
     const query = card.dataset.wikiSpot || '';
     const wrap  = card.querySelector('.spot-card-img-wrap');
     if (!wrap) return;
-    const spotName = query.split(',')[0].trim();
-    const photoQuery = dest ? `${spotName} ${dest}` : spotName;
-    let url = await _fetchUnsplashPhoto(photoQuery);
-    if (!url) url = await _fetchPexelsPhoto(photoQuery);
+    // No checked same-place photo source yet (Google Places waits on its key):
+    // no photo beats a wrong one, so the image box hides.
+    const url = null;
     if (!url) { wrap.style.display = 'none'; return; }
     const img = document.createElement('img');
     img.src = url; img.alt = query; img.loading = 'lazy';
@@ -3485,6 +3489,12 @@ function getDayImage(day, idx) {
     _usedDayImgs.add(pick);
     return pick;
   }
+  // City mood set (mood-photos.js): several checked photos of the trip's own
+  // city, so days don't repeat one picture. Same whole-word city match.
+  const MP = window.TripvaMoodPhotos;
+  const moodKeys = MP ? Object.keys(MP.SETS).filter(k => MP.SETS[k].length) : [];
+  const mk = moodKeys.length ? DP.cityPhotoKeys(plan, day, moodKeys)[0] : null;
+  if (mk) return pickUnused(MP.SETS[mk].map(p => p.u));
   const key = DP.cityPhotoKeys(plan, day, Object.keys(CITY_IMGS))[0];
   if (key) return pickUnused(sameCityAlts(key) || [CITY_IMGS[key]]);
   return DP.NEUTRAL_DAY_BG;
@@ -4359,8 +4369,16 @@ function populateDashboard(p) {
     // Built-in photo only for one of the trip's own places, whole-word matched
     // (substring matching put other cities' landmarks on trips).
     const _tripKey=(window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(CITY_IMGS))[0]:null;
-    const heroImg=(t.imageUrl&&!t.imageUrl.includes('loremflickr')?t.imageUrl:null)||(_tripKey?CITY_IMGS[_tripKey]:null);
-    if(heroImg) { const _hEl=document.getElementById('tripHeroImg'); _hEl.style.backgroundImage=`url('${heroImg}')`; probeHeroBg(_hEl,0); }
+    const _MP=window.TripvaMoodPhotos;
+    const _moodKey=_MP?(((window.TripvaDayPhotos&&TripvaDayPhotos.cityPhotoKeys)?TripvaDayPhotos.cityPhotoKeys(p,{day:1,heroSeed:t.heroSeed||''},Object.keys(_MP.SETS).filter(k=>_MP.SETS[k].length))[0]:null)||_MP.keyForText(t.destination||t.name||'')):null;
+    const _mood=(_MP&&_moodKey)?_MP.photo(_moodKey,0):null;
+    const _own=(t.imageUrl&&!t.imageUrl.includes('loremflickr'))?t.imageUrl:null;
+    const heroImg=_own||(_mood?_mood.u:null)||(_tripKey?CITY_IMGS[_tripKey]:null);
+    const _hEl=document.getElementById('tripHeroImg');
+    if(heroImg) { _hEl.style.backgroundImage=`url('${heroImg}')`; probeHeroBg(_hEl,0); }
+    _hEl.classList.toggle('is-mood', !_own && !!_mood);
+    const _cr=document.getElementById('tripHeroCredit');
+    if(_cr){ if(!_own&&_mood){ _cr.textContent=_MP.credit(_mood); _cr.href=_mood.p; _cr.hidden=false; } else { _cr.hidden=true; } }
   }
 
   // ── DAYS + STRIP ──
@@ -5526,7 +5544,8 @@ function renderFocus(plan, ymd, nowMins, currentIdx, day, timeline) {
                   (imgDay && imgDay.imageUrl && !imgDay.imageUrl.includes('loremflickr') ? imgDay.imageUrl : '') ||
                   (typeof getDayImage === 'function' ? getDayImage(imgDay || {}, Math.max(0, heroImgIdx)) : '') ||
                   (plan.trip && plan.trip.heroImg) ||
-                  `https://picsum.photos/seed/tripva-${(plan.trip&&plan.trip.destination||'trip').replace(/[^a-z0-9]/gi,'-')}/1200/800`;
+                  (window.TripvaMoodPhotos && (TripvaMoodPhotos.photo(TripvaMoodPhotos.keyForText(plan.trip && plan.trip.destination), Math.max(0, heroImgIdx)) || {}).u) ||
+                  (window.TripvaDayPhotos ? TripvaDayPhotos.NEUTRAL_DAY_BG : '');
   const focusImg = document.getElementById("nowFocusImg");
   if (focusImg) {
     focusImg.dataset.dayIdx = String(Math.max(0, heroImgIdx)); // paintDayPhoto repaints it when this day's checked photo lands
@@ -5922,29 +5941,10 @@ function _planDestination() {
 // _wikiGenId increments each renderDaySheet — stale async calls abort early
 let _wikiGenId = 0;
 async function _populateWikiPhotos(container) {
-  const myGen = ++_wikiGenId;
-  const cards = container.querySelectorAll('.tl-ps-wrap[data-wiki-spot]');
-  const dest = _planDestination();
-  await Promise.all(Array.from(cards).map(async wrap => {
-    if (wrap.querySelector('.tl-ps-photo')) return;
-    const spot = wrap.dataset.wikiSpot || '';
-    // Use the full mapQuery as the primary query (already destination-qualified, e.g. "Coral Garden, Maldives")
-    // Clean articles only, keep commas/destination info intact
-    const cleanSpot = spot.replace(/\b(at|the|a|an|for|of|on)\b/gi,' ').replace(/\s+/g,' ').trim();
-    // If dest not already in spot, append it; otherwise use spot directly
-    const alreadyHasDest = dest && spot.toLowerCase().includes(dest.toLowerCase());
-    const query = alreadyHasDest ? cleanSpot : (dest ? `${cleanSpot} ${dest}` : cleanSpot);
-    const spotName = spot.split(',')[0].trim();
-    let url = await _fetchUnsplashPhoto(dest ? `${spotName} ${dest}` : spotName);
-    if (_wikiGenId !== myGen) return;
-    if (!url) url = await _fetchPexelsPhoto(dest ? `${spotName} ${dest}` : spotName);
-    if (_wikiGenId !== myGen) return;
-    if (_wikiGenId !== myGen || !url) return;
-    const img = document.createElement('img');
-    img.src = url; img.className = 'tl-ps-photo'; img.loading = 'lazy'; img.alt = spot;
-    img.onerror = () => img.remove();
-    wrap.insertBefore(img, wrap.firstChild);
-  }));
+  // Photo rule (7 Dec 2026): a photo stop shows only a photo of that exact
+  // place (its own imageUrl). Unsplash/Pexels first hits were the wrong place
+  // in 12 of 15 tests, so a stop without its own photo shows none.
+  ++_wikiGenId;
 }
 function renderDaySheet(idx) {
   const d=plan.days[idx]; if(!d) return;
@@ -5953,24 +5953,14 @@ function renderDaySheet(idx) {
   const heroEl=document.getElementById('sheetHero');
   heroEl.style.backgroundImage=`url('${imgUrl}')`;
   probeHeroBg(heroEl, idx);
-  // Async-upgrade loremflickr/picsum placeholders with Unsplash API
+  // A random placeholder (loremflickr/picsum) is never shown: use the city's
+  // checked mood photo for this day, else the neutral banner. (It used to
+  // search Unsplash by the day title, which returned other places.)
   if (imgUrl.includes('loremflickr') || imgUrl.includes('picsum')) {
-    const dest = _planDestination() || (plan?.trip?.destination || '');
-    const q = dest ? `${d.title || ''} ${dest}`.trim() : (d.title || dest);
-    if (q) {
-      const ck = 'tripva_hero_' + q.toLowerCase().replace(/\W+/g,'_');
-      const cached = (() => { try { return localStorage.getItem(ck); } catch { return null; } })();
-      if (cached) {
-        heroEl.style.backgroundImage = `url('${cached}')`;
-      } else {
-        _fetchUnsplashPhoto(q).then(url => {
-          if (url) {
-            heroEl.style.backgroundImage = `url('${url}')`;
-            try { localStorage.setItem(ck, url); } catch {}
-          }
-        });
-      }
-    }
+    const MP = window.TripvaMoodPhotos;
+    const mk = MP ? MP.keyForText(_planDestination() || (plan?.trip?.destination || '')) : null;
+    const mp = mk ? MP.photo(mk, idx) : null;
+    heroEl.style.backgroundImage = `url('${mp ? mp.u : window.TripvaDayPhotos.NEUTRAL_DAY_BG}')`;
   }
   document.getElementById('sheetBadge').textContent=`Day ${d.day} · ${formatDayDate(d.day)}`;
   document.getElementById('sheetTitle').textContent=(d.emoji||'📅')+' '+(d.title||'');

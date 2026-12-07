@@ -205,6 +205,15 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
 /* Generation screen */
 .gen-screen{display:none;flex-direction:column;gap:16px;padding:20px 0 40px}
 .gen-hero{text-align:center;padding:16px 0}
+/* City mood photo behind the destination while the trip is built (mood-photos.js). */
+.gen-hero.has-photo{position:relative;overflow:hidden;border-radius:18px;min-height:200px;padding:96px 16px 22px;
+  background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:flex-end}
+.gen-hero.has-photo::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.72) 100%)}
+.gen-hero.has-photo>*{position:relative}
+.gen-hero.has-photo .gen-dest{text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.gen-hero.has-photo .gen-dates{color:rgba(255,255,255,.8)}
+.gen-hero-credit{position:absolute!important;right:10px;top:8px;font-size:10px;color:rgba(255,255,255,.7);text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.gen-hero-credit[hidden]{display:none}
 .gen-dest{font-size:22px;font-weight:900;letter-spacing:-.5px;margin-bottom:6px;min-height:30px}
 .gen-dates{font-size:13px;color:rgba(255,255,255,.5);font-weight:600;min-height:20px}
 .gen-progress-bar{height:4px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
@@ -786,7 +795,8 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
 
   <!-- Generation screen -->
   <div class="gen-screen" id="genScreen">
-    <div class="gen-hero">
+    <div class="gen-hero" id="genHero">
+      <a class="gen-hero-credit" id="genHeroCredit" target="_blank" rel="noopener" hidden></a>
       <div class="gen-dest" id="genDest">Building your trip&#8230;</div>
       <div class="gen-dates" id="genDates"></div>
     </div>
@@ -834,6 +844,7 @@ input[type="date"].form-input,input[type="date"]{padding-right:14px;color-scheme
   </div>
 </div>
 
+<script src="mood-photos.js?v=20261207-1"></script>
 <script>
 const BACKEND = 'https://tripai-backend.vercel.app';
 function tripvaAuthHeaders(extra) {
@@ -1387,6 +1398,20 @@ function _stopGenTicker(clearText) {
 }
 // The visitor stops the wait (wrong dates, changed mind): abort the stream and
 // go back to the form with every field still filled in.
+// A checked photo of the destination city behind the wait screen, with its
+// photographer credit. Only cities with a checked set get one; any other
+// destination keeps the plain screen (no photo beats a wrong photo).
+function _paintGenHero(dest) {
+  const hero = document.getElementById('genHero'), cr = document.getElementById('genHeroCredit');
+  if (!hero) return;
+  const MP = window.TripvaMoodPhotos;
+  const key = MP ? MP.keyForText(dest) : null;
+  const p = key ? MP.photo(key, Math.floor(Math.random() * MP.SETS[key].length)) : null;
+  hero.classList.toggle('has-photo', !!p);
+  hero.style.backgroundImage = p ? `url('${p.u}')` : '';
+  if (cr) { cr.hidden = !p; if (p) { cr.textContent = MP.credit(p); cr.href = p.p; } }
+}
+
 function _stopGeneration() {
   if (!_genActive || window._generationCompleted) return;
   const secs = (Date.now() - _genT0) / 1000;
@@ -2443,6 +2468,7 @@ async function proceedToGeneration() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   document.getElementById('genDest').textContent = dest;
   document.getElementById('genDates').textContent = start + ' \u2192 ' + end;
+  _paintGenHero(dest);
   document.getElementById('genEstimate').textContent = 'Designing your route\u2026';
   setProgress(3, { reset: true });
   setProgressCap(27);
