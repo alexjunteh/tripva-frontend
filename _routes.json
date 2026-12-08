@@ -4,7 +4,8 @@
     "/tickets/*",
     "/state/trip-state.json",
     "/docs/MEMORY.md",
-    "/italy-test.html.bak"
+    "/italy-test.html.bak",
+    "/trip"
   ],
   "exclude": []
 }
