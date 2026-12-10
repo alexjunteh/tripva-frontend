@@ -6247,8 +6247,15 @@ function showToast(msg, dur) { const t=document.getElementById('toast'); t.inner
 window.showToast = showToast;
 
 
+// The link to hand to friends: the trip link with the trip_share tag
+// (assets/utm.js shareLink); the page address as it is when that is not loaded.
+function tripShareHref() {
+  try { if (window.TripvaUtm && TripvaUtm.shareLink) return TripvaUtm.shareLink(window.location.href); } catch (e) {}
+  return window.location.href;
+}
+
 function shareTripLink() {
-  const url = window.location.href;
+  const url = tripShareHref();
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(() => showToast('🔗 Link copied!'));
   } else {
@@ -6984,9 +6991,10 @@ function closeFab() {
 }
 function fabShare() {
   closeFab();
-  navigator.clipboard.writeText(window.location.href)
+  const url = tripShareHref();
+  navigator.clipboard.writeText(url)
     .then(() => showToast('🔗 Link copied! ✓'))
-    .catch(() => showToast('🔗 ' + window.location.href));
+    .catch(() => showToast('🔗 ' + url));
   try { window.askSaveAfter && askSaveAfter('share'); } catch(e) {}
 }
 function fabNewTrip() { closeFab(); goNewTrip(); }

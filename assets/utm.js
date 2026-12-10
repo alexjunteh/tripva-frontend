@@ -99,7 +99,26 @@
     }).catch(function () { return false; });
   }
 
-  var api = { KEY: KEY, SENT_KEY: SENT_KEY, TTL_MS: TTL_MS, capture: capture, get: get, sync: sync, read: read };
+  // The link a visitor copies from a trip page: the trip's own /trip?id= link
+  // plus the trip_share tag (the same tag as the backend's shareUrl,
+  // tripva-backend lib/share-link.js), so a friend who signs up from it is
+  // attributed instead of counted as untagged. Every other part of the current
+  // address (an older tag, an invite token, a #hash) is left out. A page with no
+  // trip id (a trip kept only in this browser) is shared as it is.
+  var SHARE_TAG = { utm_source: 'trip_share', utm_medium: 'share', utm_campaign: 'trip_link' };
+  function shareLink(href) {
+    try {
+      var u = new URL(href);
+      var id = u.searchParams.get('id');
+      if (!id || !id.trim()) return href;
+      var out = new URL(u.origin + '/trip');
+      out.searchParams.set('id', id);
+      for (var k in SHARE_TAG) out.searchParams.set(k, SHARE_TAG[k]);
+      return out.toString();
+    } catch (e) { return href; }
+  }
+
+  var api = { KEY: KEY, SENT_KEY: SENT_KEY, TTL_MS: TTL_MS, SHARE_TAG: SHARE_TAG, capture: capture, get: get, sync: sync, read: read, shareLink: shareLink };
 
   // Browser: capture this landing, then sync a session that already exists.
   if (typeof window !== 'undefined' && typeof location !== 'undefined') {
