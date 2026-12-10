@@ -134,17 +134,32 @@
     } catch (e) { return null; }
   }
 
+  // The page that sent the visitor to the planner (?from=blog-<slug>), cleaned the
+  // way the backend cleans detail (lib/funnel.js), or null. Not a UTM: the
+  // first-touch channel (organic, social) stays as it was.
+  function fromParam(search) {
+    try {
+      var m = /[?&]from=([^&#]*)/.exec(String(search || ''));
+      if (!m) return null;
+      var v;
+      try { v = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { v = m[1]; }
+      v = v.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+      return v || null;
+    } catch (e) { return null; }
+  }
+
   var api = {
     ANON_KEY: ANON_KEY, STEPS: STEPS, EMAIL_SIGNIN: EMAIL_SIGNIN,
     anonId: anonId, eventBody: eventBody, track: track, trackOnce: trackOnce, shouldAskSave: shouldAskSave,
-    newTripKey: newTripKey, isThisNewTrip: isThisNewTrip, returnTripUrl: returnTripUrl
+    newTripKey: newTripKey, isThisNewTrip: isThisNewTrip, returnTripUrl: returnTripUrl, fromParam: fromParam
   };
 
-  // Browser: count the landing, and the planner when this is the planner.
+  // Browser: count the landing, and the planner when this is the planner (with the
+  // page that sent the visitor, e.g. blog-kyoto-temple-guide, as detail).
   if (typeof window !== 'undefined' && typeof location !== 'undefined') {
     try {
       trackOnce('landed');
-      if (/^\/plan(\.html)?$/.test(location.pathname)) trackOnce('planner_opened');
+      if (/^\/plan(\.html)?$/.test(location.pathname)) trackOnce('planner_opened', { detail: fromParam(location.search) });
     } catch (e) {}
   }
   return api;

@@ -1,0 +1,24 @@
+/* Blog -> planner bridge (scripts/blog-bridge.mjs): a destination-prefilled "Plan this trip"
+   button on the first screen, and on phones a slim sticky bar with the same link. Self-contained
+   colours so it reads the same on blog posts and itinerary pages. */
+.bb-hero{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:20px 0 0}
+.bb-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 24px;border-radius:12px;background:#7c6af7;color:#fff;font-size:16px;font-weight:700;line-height:1.2;letter-spacing:.1px;text-decoration:none;box-shadow:0 6px 22px rgba(124,106,247,.35);transition:background .2s,transform .15s}
+.bb-btn:hover{background:#8f7ff9;transform:translateY(-1px)}
+.bb-btn:focus-visible,.bb-bar-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bb-note{margin:0;font-size:14px;line-height:1.45;color:rgba(240,240,248,.7);max-width:42ch}
+/* Itinerary pages: the hero photo follows the button with no top margin of its own. */
+.bb-hero + .hero{margin-top:22px}
+.bb-spacer,.bb-bar{display:none}
+@media (max-width:760px){
+  .bb-btn{width:100%}
+  .bb-note{max-width:none}
+  /* Room under the footer so the bar never sits on the last line of text. */
+  .bb-spacer{display:block;height:calc(72px + env(safe-area-inset-bottom,0px))}
+  .bb-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90;align-items:center;gap:12px;min-height:60px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px)) 16px;background:rgba(10,10,18,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.1);transition:transform .25s ease,visibility .25s}
+  .bb-bar.bb-hide{transform:translateY(110%);visibility:hidden}
+  .bb-bar-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+  .bb-bar-text b{font-size:14px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bb-bar-text span{font-size:12px;color:rgba(240,240,248,.6)}
+  .bb-bar-btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:10px;background:#7c6af7;color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+}
+@media (prefers-reduced-motion:reduce){.bb-bar,.bb-btn{transition:none}}

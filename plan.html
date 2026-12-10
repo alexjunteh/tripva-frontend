@@ -1082,8 +1082,9 @@ function setArchetype(arch){
 // ── Setup ──────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   const p = new URLSearchParams(location.search);
-  if (p.get('dest')) {
-    const destParam = p.get('dest');
+  // ?destination= is what the blog and itinerary links send; ?dest= is the older name.
+  if (p.get('dest') || p.get('destination')) {
+    const destParam = p.get('dest') || p.get('destination');
     const parts = destParam.split(/\s*\+\s*/).filter(Boolean);
     if (parts.length > 1) {
       parts.forEach(part => _addDest(part));

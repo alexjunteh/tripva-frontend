@@ -191,6 +191,8 @@ footer a:hover{color:var(--accent)}
   .affiliate-row .affiliate-btn{text-align:center}
 }
 </style>
+<link rel="stylesheet" href="/assets/blog-bridge.css?v=20261211" data-bb>
+<script defer src="/assets/blog-bridge.js?v=20261211" data-bb></script>
 </head>
 <body>
 
@@ -218,6 +220,9 @@ footer a:hover{color:var(--accent)}
       <span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>{{READ_TIME}} min read</span>
       <span>Tripva Travel</span>
     </div>
+    <!-- bb:hero -->
+    <div class="bb-hero"><a class="bb-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a><p class="bb-note">{{destination}} is filled in for you. {{days}}-day plan in about 30 seconds.</p></div>
+    <!-- /bb:hero -->
   </header>
 
   <img class="cover-img" src="/blog/assets/{{SLUG}}-cover.webp" alt="{{COVER_ALT}}" width="1200" height="675">
@@ -337,7 +342,7 @@ footer a:hover{color:var(--accent)}
     <div class="cta-block">
       <h3>Ready to plan your {{destination}} trip?</h3>
       <p>Tell Tripva your dates, interests, and budget — we'll build a complete day-by-day itinerary with hotel picks, activity timing, and transport routes.</p>
-      <a href="https://tripva.app/plan?destination={{destination_encoded}}&days={{days}}" class="cta-btn">
+      <a href="https://tripva.app/plan?destination={{destination_encoded}}&days={{days}}&from=blog-{{SLUG}}" class="cta-btn">
         Plan Your {{Destination}} Trip ✦
       </a>
     </div>
@@ -369,5 +374,9 @@ footer a:hover{color:var(--accent)}
   <p>&copy; 2026 Tripva &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/plan">Plan a Trip</a></p>
 </footer>
 
+<!-- bb:bar -->
+<div class="bb-spacer" aria-hidden="true"></div>
+<div class="bb-bar bb-hide" role="region" aria-label="Plan this trip"><div class="bb-bar-text"><b>{{destination}}</b><span>{{days}}-day plan in 30 s</span></div><a class="bb-bar-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a></div>
+<!-- /bb:bar -->
 </body>
 </html>
