@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { apply, strip, pageSpec, listPages, bridgeHref, plannerDest, cleanFrom, TEMPLATE } from '../scripts/blog-bridge.mjs';
+import { apply, strip, pageSpec, listPages, bridgeHref, plannerDest, cleanFrom, tagNav, TEMPLATE } from '../scripts/blog-bridge.mjs';
 
 const require = createRequire(import.meta.url);
 const F = require('../assets/funnel.js');
+const P = require('../assets/plan-prefill.js');
 const pages = listPages();
 const read = (f) => readFileSync(f, 'utf8');
 const unamp = (s) => s.replace(/&amp;/g, '&');
@@ -123,4 +124,119 @@ test('planner reads ?destination= the same way as ?dest= (the blog links used it
 test('funnel sends planner_opened with the from tag as detail', () => {
   const src = read('assets/funnel.js');
   assert.match(src, /trackOnce\('planner_opened', \{ detail: fromParam\(location\.search\) \}\)/);
+});
+
+// ── Finish round (11 Dec): the planner reads days=N, the header link is prefilled, honest time copy ──
+
+const el = (value = '') => ({ value });
+const DEC11 = new Date(2026, 11, 11, 9, 0);
+
+test('days=N: only whole numbers 1-30 count (the backend caps a trip at 30 days)', () => {
+  assert.equal(P.tripDays('5'), 5);
+  assert.equal(P.tripDays(' 14 '), 14);
+  assert.equal(P.tripDays('1'), 1);
+  assert.equal(P.tripDays('30'), 30);
+  for (const bad of ['0', '31', '99', '5.5', '5x', '-3', '', null, undefined, '1e1', '05a', '100']) assert.equal(P.tripDays(bad), null, String(bad));
+});
+
+test('days=N: START = today + 14, END = START + N - 1, in local calendar days', () => {
+  assert.deepEqual(P.datesForDays(5, DEC11), { start: '2026-12-25', end: '2026-12-29' });
+  assert.deepEqual(P.datesForDays(1, DEC11), { start: '2026-12-25', end: '2026-12-25' });
+  // Month and year roll over.
+  assert.deepEqual(P.datesForDays(10, new Date(2026, 11, 20)), { start: '2027-01-03', end: '2027-01-12' });
+  // Leap day.
+  assert.deepEqual(P.datesForDays(3, new Date(2028, 1, 14)), { start: '2028-02-28', end: '2028-03-01' });
+  // Late at night the date is still today's local date, not tomorrow's in UTC.
+  assert.equal(P.datesForDays(2, new Date(2026, 11, 11, 23, 59)).start, '2026-12-25');
+  assert.equal(P.datesForDays('31', DEC11), null);
+});
+
+test('days=N fills empty dates and never overwrites dates the visitor already has', () => {
+  let s = el(), e = el();
+  assert.equal(P.prefillDates('?destination=Santorini%2C%20Greece&days=5&from=blog-santorini-complete-guide', s, e, DEC11), 'both');
+  assert.deepEqual([s.value, e.value], ['2026-12-25', '2026-12-29']);
+  // Both dates already there (from ?start=/?end= or the browser): untouched.
+  s = el('2027-06-01'); e = el('2027-06-03');
+  assert.equal(P.prefillDates('?days=5', s, e, DEC11), null);
+  assert.deepEqual([s.value, e.value], ['2027-06-01', '2027-06-03']);
+  // Only a start: the end follows it for N days.
+  s = el('2027-06-01'); e = el();
+  assert.equal(P.prefillDates('?days=5', s, e, DEC11), 'end');
+  assert.equal(e.value, '2027-06-05');
+  // Only an end, or a start that is not a date: left alone.
+  s = el(); e = el('2027-06-03');
+  assert.equal(P.prefillDates('?days=5', s, e, DEC11), null);
+  assert.equal(s.value, '');
+  s = el('2027-02-30'); e = el();
+  assert.equal(P.prefillDates('?days=5', s, e, DEC11), null);
+  assert.equal(e.value, '');
+  // No days, bad days, missing inputs, odd input: nothing happens, nothing throws.
+  s = el(); e = el();
+  assert.equal(P.prefillDates('?destination=Bali', s, e, DEC11), null);
+  assert.equal(P.prefillDates('?days=45', s, e, DEC11), null);
+  assert.equal(P.prefillDates('?days=abc', s, e, DEC11), null);
+  assert.deepEqual([s.value, e.value], ['', '']);
+  assert.equal(P.prefillDates('?days=5', null, e, DEC11), null);
+  assert.equal(P.prefillDates(undefined, s, e, DEC11), null);
+  assert.equal(P.prefillDates('?days=5', { get value() { throw new Error('x'); } }, e, DEC11), null);
+});
+
+test('every blog page link with days=N gives a trip of exactly N days', () => {
+  for (const f of pages) {
+    const spec = pageSpec(f, read(f));
+    if (!spec.days) continue;
+    const s = el(), e = el();
+    P.prefillDates(new URL(bridgeHref(spec), 'https://tripva.app/').search, s, e, DEC11);
+    const n = Math.round((Date.parse(e.value) - Date.parse(s.value)) / 864e5) + 1;
+    assert.equal(n, spec.days, f);
+  }
+});
+
+test('plan.html loads the prefill before its setup runs and calls it after ?start=/?end=', () => {
+  const plan = read('plan.html');
+  const tag = plan.indexOf('<script defer src="/assets/plan-prefill.js');
+  const setup = plan.indexOf("document.addEventListener('DOMContentLoaded'");
+  assert.ok(tag > 0 && tag < setup, 'prefill script must load (defer) before the setup handler');
+  const endParam = plan.indexOf("if (p.get('end')) document.getElementById('f-end').value");
+  const call = plan.indexOf('TripvaPrefill.prefillDates(location.search');
+  assert.ok(endParam > 0 && call > endParam, 'prefill must run after the URL dates are applied');
+  assert.match(plan, /<p id="f-dates-note" hidden[^>]*>Filled in for a <span id="f-dates-days"><\/span>-day trip\. Change them to your dates\.<\/p>/);
+});
+
+for (const f of pages) {
+  test(`${f}: header "Plan a Trip" links carry the page's prefilled link and from tag`, () => {
+    const html = read(f);
+    const spec = pageSpec(f, html);
+    const nav = /<nav[\s>][\s\S]*?<\/nav>/.exec(html)[0];
+    const links = [...nav.matchAll(/href="([^"]*plan[^"]*)"/g)].map(m => unamp(m[1]));
+    assert.ok(links.length >= 1, 'no planner link in the header');
+    for (const l of links) {
+      const u = new URL(l, 'https://tripva.app/');
+      assert.notEqual(u.search, '', `bare planner link in the header: ${l}`);
+      assert.equal(u.searchParams.get('from'), spec.from, l);
+      if (spec.kind !== 'index') assert.equal(u.searchParams.get('destination'), spec.kind === 'post' ? plannerDest(spec.destination) : spec.destination, l);
+    }
+  });
+}
+
+test('header rewrite only touches the header and round-trips byte for byte', () => {
+  const orig = '<html><head>\n</head><body>\n<nav>\n  <div class="nav-links">\n    <a href="/plan">Plan a Trip</a>\n  </div>\n  <a href="/plan" class="nav-cta">Plan a Trip</a>\n</nav>\n<header class="article-header">\n  <h1>T</h1>\n  </header>\n<a href="https://tripva.app/plan?destination=Rome%2C%20Italy&days=4" class="cta-btn">Go</a>\n<footer><a href="/plan">Plan a Trip</a></footer>\n</body></html>';
+  const spec = pageSpec('blog/rome.html', orig);
+  const once = apply(orig, spec);
+  assert.equal((once.match(/data-bb-nav="\/plan"/g) || []).length, 2);
+  assert.match(once, /<a href="\/plan\?destination=Rome%2C%20Italy&amp;days=4&amp;from=blog-rome" data-bb-nav="\/plan" class="nav-cta">/);
+  assert.match(once, /<footer><a href="\/plan">Plan a Trip<\/a><\/footer>/, 'footer link is outside the header and stays as it was');
+  assert.equal(apply(once, spec), once);
+  assert.equal(strip(once), orig);
+  // A page with no <nav> is left alone.
+  assert.equal(tagNav('<p><a href="/plan">x</a></p>', spec), '<p><a href="/plan">x</a></p>');
+});
+
+test('bridge copy says "under a minute", not 30 seconds (live runs took 42 s and 50 s on 11 Dec)', () => {
+  for (const f of [...pages, TEMPLATE]) {
+    const html = read(f);
+    const blocks = (html.match(/<!-- bb:(hero|bar) -->[\s\S]*?<!-- \/bb:\1 -->/g) || []).join('\n');
+    assert.ok(blocks.includes('under a minute'), f);
+    assert.doesNotMatch(blocks, /30 s(econds)?\b/, f);
+  }
 });

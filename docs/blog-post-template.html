@@ -200,9 +200,9 @@ footer a:hover{color:var(--accent)}
   <a href="/" class="nav-logo">tripva</a>
   <div class="nav-links">
     <a href="/">Home</a>
-    <a href="/plan">Plan a Trip</a>
+    <a href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-nav="/plan">Plan a Trip</a>
     <a href="/blog/" class="active">Blog</a>
-    <a href="/plan" class="nav-cta">Plan a Trip</a>
+    <a href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-nav="/plan" class="nav-cta">Plan a Trip</a>
   </div>
 </nav>
 
@@ -221,7 +221,7 @@ footer a:hover{color:var(--accent)}
       <span>Tripva Travel</span>
     </div>
     <!-- bb:hero -->
-    <div class="bb-hero"><a class="bb-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a><p class="bb-note">{{destination}} is filled in for you. {{days}}-day plan in about 30 seconds.</p></div>
+    <div class="bb-hero"><a class="bb-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a><p class="bb-note">{{destination}} is filled in for you. {{days}}-day plan in under a minute.</p></div>
     <!-- /bb:hero -->
   </header>
 
@@ -376,7 +376,7 @@ footer a:hover{color:var(--accent)}
 
 <!-- bb:bar -->
 <div class="bb-spacer" aria-hidden="true"></div>
-<div class="bb-bar bb-hide" role="region" aria-label="Plan this trip"><div class="bb-bar-text"><b>{{destination}}</b><span>{{days}}-day plan in 30 s</span></div><a class="bb-bar-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a></div>
+<div class="bb-bar bb-hide" role="region" aria-label="Plan this trip"><div class="bb-bar-text"><b>{{destination}}</b><span>{{days}}-day plan in under a minute</span></div><a class="bb-bar-btn" href="/plan?destination={{destination_encoded}}&amp;days={{days}}&amp;from=blog-{{SLUG}}" data-bb-from="blog-{{SLUG}}">Plan this trip <span aria-hidden="true">✦</span></a></div>
 <!-- /bb:bar -->
 </body>
 </html>

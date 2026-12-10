@@ -19,6 +19,10 @@ export const ASSET_VERSION = '20261211';
 const HEAD = `<link rel="stylesheet" href="/assets/blog-bridge.css?v=${ASSET_VERSION}" data-bb>\n<script defer src="/assets/blog-bridge.js?v=${ASSET_VERSION}" data-bb></script>\n`;
 const HEAD_RE = /<link rel="stylesheet" href="\/assets\/blog-bridge\.css[^"]*" data-bb>\n<script defer src="\/assets\/blog-bridge\.js[^"]*" data-bb><\/script>\n/g;
 const BLOCK_RE = /[ \t]*<!-- bb:(hero|bar) -->[\s\S]*?<!-- \/bb:\1 -->\n/g;
+// Header planner links that were bare (/plan): the bridge swaps in the page's prefilled href and
+// keeps the original in data-bb-nav, so strip() can put it back byte for byte.
+const NAV_RE = /href="[^"]*" data-bb-nav="([^"]*)"/g;
+const BARE_PLAN_RE = /href="((?:https:\/\/tripva\.app\/|\.\.\/|\/)plan)"/g;
 // The from tag added to the page's existing planner links (raw & or &amp;).
 const FROM_RE = /(&amp;|&)from=blog-(?:[a-z0-9_-]+|\{\{SLUG\}\})(?=["'])/g;
 // Same cleaning the backend applies to funnel detail (lib/funnel.js parseFunnelEvent).
@@ -28,7 +32,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /** Remove everything the bridge adds; returns the page as it was before. */
 export function strip(html) {
-  return html.replace(HEAD_RE, '').replace(BLOCK_RE, '').replace(FROM_RE, '');
+  return html.replace(HEAD_RE, '').replace(BLOCK_RE, '').replace(NAV_RE, 'href="$1"').replace(FROM_RE, '');
 }
 
 /** What the bridge needs for one page: kind, slug, from tag, destination, days. */
@@ -65,8 +69,8 @@ export function bridgeHref(spec) {
 function heroBlock(spec, indent) {
   const href = esc(bridgeHref(spec));
   const note = spec.kind === 'index'
-    ? 'Pick any place. Tripva builds the day-by-day plan in about 30 seconds.'
-    : `${esc(spec.destination)} is filled in for you. ${spec.days ? `${spec.days}-day plan` : 'Day-by-day plan'} in about 30 seconds.`;
+    ? 'Pick any place. Tripva builds the day-by-day plan in under a minute.'
+    : `${esc(spec.destination)} is filled in for you. ${spec.days ? `${spec.days}-day plan` : 'Day-by-day plan'} in under a minute.`;
   const label = spec.kind === 'index' ? 'Plan a trip' : 'Plan this trip';
   return `${indent}<!-- bb:hero -->\n${indent}<div class="bb-hero"><a class="bb-btn" href="${href}" data-bb-from="${spec.from}">${label} <span aria-hidden="true">✦</span></a><p class="bb-note">${note}</p></div>\n${indent}<!-- /bb:hero -->\n`;
 }
@@ -74,7 +78,7 @@ function heroBlock(spec, indent) {
 function barBlock(spec) {
   const href = esc(bridgeHref(spec));
   const place = spec.kind === 'index' ? 'Your next trip' : esc(spec.destination);
-  const sub = spec.kind === 'index' ? 'Day-by-day plan in 30 s' : (spec.days ? `${spec.days}-day plan in 30 s` : 'Day-by-day plan in 30 s');
+  const sub = spec.kind === 'index' ? 'Day-by-day plan in under a minute' : (spec.days ? `${spec.days}-day plan in under a minute` : 'Day-by-day plan in under a minute');
   const label = spec.kind === 'index' ? 'Plan a trip' : 'Plan this trip';
   return `<!-- bb:bar -->\n<div class="bb-spacer" aria-hidden="true"></div>\n<div class="bb-bar bb-hide" role="region" aria-label="Plan this trip"><div class="bb-bar-text"><b>${place}</b><span>${sub}</span></div><a class="bb-bar-btn" href="${href}" data-bb-from="${spec.from}">${label} <span aria-hidden="true">✦</span></a></div>\n<!-- /bb:bar -->\n`;
 }
@@ -87,10 +91,16 @@ function tagLinks(html, from) {
   });
 }
 
+/** Bare planner links in the page header (<nav>) get the page's prefilled, tagged href. */
+export function tagNav(html, spec) {
+  const href = esc(bridgeHref(spec));
+  return html.replace(/<nav[\s>][\s\S]*?<\/nav>/, (nav) => nav.replace(BARE_PLAN_RE, (all, orig) => `href="${href}" data-bb-nav="${orig}"`));
+}
+
 /** The page with the bridge (idempotent: apply(apply(x)) === apply(x)). */
 export function apply(html, spec) {
   // Tag the existing links first, so the bridge's own links are not tagged twice.
-  let out = tagLinks(strip(html), spec.from);
+  let out = tagNav(tagLinks(strip(html), spec.from), spec);
   out = out.replace('</head>', `${HEAD}</head>`);
   const hero = heroBlock(spec, spec.kind === 'itinerary' ? '    ' : (spec.kind === 'index' ? '  ' : '    '));
   let placed = false;
