@@ -124,8 +124,14 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
 
   /* These banners are direct #app children. Keep shared-trip notices visible
      without allowing mobile-style inline banners to consume a desktop flex column. */
-  .viewer-banner{position:fixed;right:20px;bottom:90px;z-index:120;max-width:420px;margin:0!important;box-shadow:0 16px 40px rgba(0,0,0,.32);border-radius:16px;background:linear-gradient(135deg,rgba(124,106,247,.16),rgba(149,184,255,.08)),var(--surface)!important}
-  body.viewer-mode .desk-day-panel .desk-body{padding-bottom:80px}
+  /* Shared-trip box sits in the empty bottom of the 232px sidebar, never over the plan
+     (it covered the day's stops at 1440px, 11 Dec 2026 audit). */
+  .viewer-banner{position:fixed;left:12px;right:auto;bottom:16px;z-index:120;width:208px;max-width:208px;margin:0!important;padding:12px!important;gap:8px!important;flex-direction:column;align-items:stretch;box-shadow:none;border-radius:12px;background:linear-gradient(135deg,rgba(124,106,247,.16),rgba(149,184,255,.08)),var(--surface2)!important}
+  .viewer-banner .viewer-banner-icon{display:none}
+  .viewer-banner .viewer-banner-text{min-width:0;font-size:12.5px;padding-right:26px}
+  .viewer-banner .viewer-banner-sec,.viewer-banner .viewer-banner-cta{justify-content:center;width:100%;min-height:40px;padding:8px 10px}
+  .viewer-banner #viewerBannerClose{position:absolute;top:2px;right:2px}
+  @media (max-height:720px){.viewer-banner .viewer-banner-sec{display:none}}
   #demoBanner{display:none!important}
 
   /* ── Days tab: two-panel ── */
@@ -137,11 +143,11 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
   .day-big-card.desk-active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
   .desk-day-panel{display:none;grid-column:2;grid-row:2;min-width:0;min-height:0;overflow:hidden;background:var(--bg)}
   .desk-day-panel.has-day{display:flex;flex-direction:column}
-  .desk-day-panel .desk-hero{height:220px;background-size:cover;background-position:center;position:relative;flex-shrink:0;background-color:rgba(124,106,247,.06)}
-  .desk-day-panel .desk-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,var(--surface) 0%,transparent 60%)}
+  .desk-day-panel .desk-hero{height:116px;background-size:cover;background-position:center;position:relative;flex-shrink:0;background-color:rgba(124,106,247,.06)}
+  .desk-day-panel .desk-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,var(--bg) 0%,rgba(8,8,14,.62) 55%,rgba(8,8,14,.25) 100%)}
   .desk-day-panel .desk-hero-info{position:absolute;bottom:12px;left:20px}
-  .desk-day-panel .desk-badge{font-size:11px;font-weight:800;color:var(--accent2);text-transform:uppercase;letter-spacing:.6px}
-  .desk-day-panel .desk-title{font-size:22px;font-weight:800;margin-top:2px}
+  .desk-day-panel .desk-badge{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:rgba(8,8,14,.66);padding:3px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.6px}
+  .desk-day-panel .desk-title{font-size:22px;font-weight:800;margin-top:4px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
   .desk-day-panel .desk-sub{font-size:12px;color:var(--text2);margin-top:2px}
   .desk-day-panel .desk-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 24px 32px}
   .desk-day-panel .desk-nav{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 14px;flex-shrink:0;border-top:1px solid var(--border);gap:8px}
@@ -397,7 +403,7 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
 .day-big-hero:not([style*="background-image"])::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(124,106,247,.06) 40%,rgba(149,184,255,.1) 60%,transparent 100%);background-size:200% 100%;animation:shimmer 2s ease-in-out infinite}
 .day-big-grad{position:absolute;inset:0;background:linear-gradient(to top,rgba(4,4,10,.96) 0%,rgba(4,4,10,.45) 40%,rgba(0,0,0,.15) 70%,transparent 100%)}
 .day-big-overlay{position:absolute;bottom:0;left:0;right:0;padding:14px 16px 12px}
-.day-big-badge{font-size:10px;font-weight:800;color:var(--accent2);letter-spacing:.9px;text-transform:uppercase;margin-bottom:5px;display:flex;align-items:center;gap:6px}
+.day-big-badge{font-size:10px;font-weight:800;color:#fff;background:rgba(8,8,14,.66);padding:3px 9px;border-radius:999px;letter-spacing:.9px;text-transform:uppercase;margin-bottom:5px;display:inline-flex;align-items:center;gap:6px}
 .day-big-badge-dot{width:5px;height:5px;border-radius:50%;background:var(--accent2)}
 .day-big-title{font-size:20px;font-weight:800;color:var(--text);text-shadow:0 2px 10px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
 .day-big-sub{font-size:12px;color:var(--text2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -416,14 +422,15 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
 .sheet-overlay.open{opacity:1;pointer-events:all}
 .day-sheet{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;z-index:501;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .38s cubic-bezier(.32,.72,0,1);max-height:92vh}
 .sheet-overlay.open .day-sheet{transform:translateY(0)}
-.sheet-handle-area{padding:12px 16px 0;flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
-.sheet-handle{width:36px;height:4px;background:var(--surface2);border-radius:2px}
-.sheet-close{background:var(--surface2);border:none;color:var(--text2);width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
-.sheet-hero{height:120px;background-size:cover;background-position:center;position:relative;flex-shrink:0}
-.sheet-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,var(--surface) 0%,transparent 60%)}
-.sheet-hero-info{position:absolute;bottom:12px;left:16px}
-.sheet-day-badge{font-size:11px;font-weight:800;color:var(--accent2);text-transform:uppercase;letter-spacing:.6px}
-.sheet-day-title{font-size:18px;font-weight:800;margin-top:2px}
+.sheet-handle-area{position:absolute;top:0;left:0;right:0;z-index:3;padding:8px 10px 0 16px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.sheet-handle-area>*{pointer-events:auto}
+.sheet-handle{width:36px;height:4px;background:rgba(255,255,255,.55);border-radius:2px;position:absolute;left:50%;top:7px;transform:translateX(-50%)}
+.sheet-close{margin-left:auto;background:rgba(8,8,14,.6);border:none;color:#fff;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+.sheet-hero{height:116px;background-size:cover;background-position:center;position:relative;flex-shrink:0;border-radius:22px 22px 0 0;background-color:var(--surface2)}
+.sheet-hero-grad{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,var(--surface) 0%,rgba(8,8,14,.6) 55%,rgba(8,8,14,.3) 100%)}
+.sheet-hero-info{position:absolute;bottom:10px;left:16px;right:64px}
+.sheet-day-badge{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:rgba(8,8,14,.66);padding:3px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.6px}
+.sheet-day-title{font-size:18px;font-weight:800;margin-top:4px;text-shadow:0 1px 8px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet-day-sub{font-size:12px;color:var(--text2);margin-top:2px}
 .sheet-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 32px}
 /* Timeline in sheet */
@@ -511,6 +518,11 @@ body.nav-hidden .bottom-nav{transform:translateY(110%);opacity:0;pointer-events:
 .tl-platform{display:inline-flex;align-items:center;background:#ffb24d;color:var(--bg);font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;margin-left:6px;letter-spacing:.3px;vertical-align:middle}
 .tl-stars{font-size:12px;color:#ffb24d;margin-top:4px;line-height:1.4;font-weight:600}
 .tl-detail{font-size:14px;color:var(--text);margin-top:5px;line-height:1.65}
+.tl-detail.tl-clamp{display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl-more{background:none;border:none;color:var(--accent2);font-size:13px;font-weight:700;padding:6px 0;min-height:32px;cursor:pointer}
+.tl-stop-photo{position:relative}
+.tl-stop-photo[hidden]{display:none}
+.tl-photo-credit{position:absolute;right:6px;bottom:6px;font-size:10px;line-height:1.2;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;text-decoration:none;max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Timeline photospot — image was rendering at native resolution (too big)
    because no CSS for .tl-ps-*. Constrain to editorial 16:9 landscape. */
@@ -1608,6 +1620,7 @@ body.fab-suppressed .fab-wrap{opacity:0;pointer-events:none}
 <script src="demo-trips.js?v=20261127-stops"></script>
 <script src="day-photos.js?v=20261206-1"></script>
 <script src="mood-photos.js?v=20261207-1"></script>
+<script src="stop-photos.js?v=20261211-1"></script>
 </head>
 <body>
 
@@ -5865,7 +5878,7 @@ function _syncDesktopPanel(){
     var s=document.getElementById(p[0]),d=document.getElementById(p[1]);if(s&&d)d.textContent=s.textContent;
   });
   var bodySrc=document.getElementById('sheetBody'),bodyDst=document.getElementById('deskBody');
-  if(bodySrc&&bodyDst)bodyDst.innerHTML=bodySrc.innerHTML;
+  if(bodySrc&&bodyDst){bodyDst.innerHTML=bodySrc.innerHTML;_clampDetails(bodyDst);_fillStopPhotos();}
   var idx=curSheetDay,prev=document.getElementById('deskPrev'),next=document.getElementById('deskNext');
   if(prev){prev.disabled=idx===0;prev.textContent=idx>0?'‹ Day '+plan.days[idx-1].day:'‹ Prev'}
   if(next){next.disabled=idx===plan.days.length-1;next.textContent=idx<plan.days.length-1?'Day '+plan.days[idx+1].day+' ›':'Next ›'}
@@ -5951,10 +5964,97 @@ function _planDestination() {
 // _wikiGenId increments each renderDaySheet — stale async calls abort early
 let _wikiGenId = 0;
 async function _populateWikiPhotos(container) {
-  // Photo rule (7 Dec 2026): a photo stop shows only a photo of that exact
-  // place (its own imageUrl). Unsplash/Pexels first hits were the wrong place
-  // in 12 of 15 tests, so a stop without its own photo shows none.
+  // Photo rule (7 Dec 2026): a stop shows only a photo of that exact place.
+  // Its own imageUrl wins; else stop-photos.js finds a Wikimedia Commons file
+  // whose title names the venue and (if geotagged) was taken near the day's city.
+  // Unsplash/Pexels are never used on stops (wrong place in 12 of 15 tests).
   ++_wikiGenId;
+  _clampDetails(container);
+  _fillStopPhotos();
+}
+// The slot for a stop's own photo. Empty and hidden until a checked photo arrives.
+function _stopPhotoSlot(tl, d) {
+  const SP = window.TripvaStopPhotos, DP = window.TripvaDayPhotos;
+  if (!SP) return '';
+  const venue = SP.venueOf(tl);
+  if (!venue) return '';
+  const st = DP && DP.stopForDay ? DP.stopForDay(plan, d.day, d.heroSeed) : null;
+  const city = st ? DP.placeName(st) : (_planDestination().split(',')[0] || '').trim();
+  const ll = st ? ` data-lat="${st.lat}" data-lng="${st.lng}"` : '';
+  return `<div class="tl-activity-media tl-stop-photo" data-stop-photo="${esc(SP.cacheKey(venue, city))}" data-venue="${esc(venue)}" data-city="${esc(city)}"${ll} hidden></div>`;
+}
+const _stopPhotoMem = new Map(); // key -> pick | null | Promise
+const STOP_PHOTO_TTL = 14 * 864e5;
+function _stopPhotoCached(key) {
+  if (_stopPhotoMem.has(key)) return _stopPhotoMem.get(key);
+  try {
+    const c = JSON.parse(localStorage.getItem(key) || 'null');
+    if (c && Date.now() - c.t < STOP_PHOTO_TTL) { _stopPhotoMem.set(key, c.p); return c.p; }
+  } catch (e) {}
+  return undefined;
+}
+async function _lookupStopPhoto(slot) {
+  const SP = window.TripvaStopPhotos, key = slot.dataset.stopPhoto;
+  const hit = _stopPhotoCached(key);
+  if (hit !== undefined) return hit;
+  const venue = slot.dataset.venue, city = slot.dataset.city;
+  const center = slot.dataset.lat ? { lat: +slot.dataset.lat, lng: +slot.dataset.lng } : null;
+  const job = (async () => {
+    try {
+      const r = await fetch(SP.searchUrl(venue, city));
+      if (!r.ok) return null; // rate limit or outage: show nothing, cache nothing
+      const pick = SP.pickFromResponse(await r.json(), venue, center, city);
+      try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), p: pick })); } catch (e) {}
+      _stopPhotoMem.set(key, pick);
+      return pick;
+    } catch (e) { _stopPhotoMem.delete(key); return null; }
+  })();
+  _stopPhotoMem.set(key, job);
+  return job;
+}
+function _showStopPhoto(slot, pick) {
+  if (!pick || slot.dataset.filled) return;
+  slot.dataset.filled = '1';
+  const day = slot.closest('#sheetBody,#deskBody');
+  if (day && [...day.querySelectorAll('.tl-stop-photo:not([hidden]) img')].some(i => i.getAttribute('src') === pick.url)) return;
+  const credit = [pick.artist, pick.license].filter(Boolean).join(' · ') || 'Wikimedia Commons';
+  slot.innerHTML = `<img src="${esc(pick.url)}" alt="${esc(slot.dataset.venue)}" loading="lazy" onerror="this.closest('.tl-stop-photo').hidden=true">`
+    + `<a class="tl-photo-credit" href="${esc(pick.page)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(pick.file)}">📷 ${esc(credit)}</a>`;
+  slot.hidden = false;
+}
+// Fill every empty slot in the page (phone sheet and desktop panel alike), one lookup per place.
+let _stopPhotoRun = null;
+function _fillStopPhotos() {
+  if (_stopPhotoRun) { _stopPhotoRun.again = true; return; }
+  const run = _stopPhotoRun = { again: false };
+  (async () => {
+    do {
+      run.again = false;
+      const slots = [...document.querySelectorAll('[data-stop-photo]:not([data-filled])')];
+      const keys = [...new Set(slots.map(s => s.dataset.stopPhoto))];
+      for (const key of keys) {
+        const first = document.querySelector(`[data-stop-photo="${CSS.escape(key)}"]`);
+        if (!first) continue;
+        const pick = await _lookupStopPhoto(first);
+        document.querySelectorAll(`[data-stop-photo="${CSS.escape(key)}"]`).forEach(s => _showStopPhoto(s, pick));
+      }
+    } while (run.again);
+    _stopPhotoRun = null;
+  })();
+}
+// Descriptions longer than 3 lines fold behind "More" (some ran 9-11 lines).
+function _clampDetails(container) {
+  if (!container) return;
+  container.querySelectorAll('.tl-more').forEach(b => b.remove());
+  container.querySelectorAll('.tl-detail').forEach(el => {
+    el.classList.add('tl-clamp');
+    if (el.scrollHeight > el.clientHeight + 2) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tl-more'; b.textContent = 'More';
+      b.onclick = ev => { ev.stopPropagation(); const open = el.classList.toggle('tl-clamp'); b.textContent = open ? 'More' : 'Less'; };
+      el.after(b);
+    } else el.classList.remove('tl-clamp');
+  });
 }
 function renderDaySheet(idx) {
   const d=plan.days[idx]; if(!d) return;
@@ -6035,7 +6135,7 @@ function renderDaySheet(idx) {
     const bookLink=tl.type==='activity'?`<a class="tl-book-btn" href="${makeActivityBookUrl(tl, d.title)}" target="_blank" rel="noopener" onclick="event.stopPropagation();trackAffiliateClick('activity')">${bookLabel} →</a>`:'';
     const dispTitle=tl.type==='photospot'?(tl.title||'').replace(/^[^\w]*photospot:\s*/i,'').trim()||(tl.title||''):(tl.title||'');
     const explicitActivityImage=tl.type==='activity'&&(tl.imageUrl||tl.photoUrl||'');
-    const activityMedia=explicitActivityImage?`<div class="tl-activity-media"><img src="${esc(explicitActivityImage)}" alt="${esc(dispTitle)}" loading="eager" onerror="this.closest('.tl-activity-media').style.display='none'"></div>`:'';
+    const activityMedia=explicitActivityImage?`<div class="tl-activity-media"><img src="${esc(explicitActivityImage)}" alt="${esc(dispTitle)}" loading="eager" onerror="this.closest('.tl-activity-media').style.display='none'"></div>`:_stopPhotoSlot(tl,d);
     return `<div class="tl-item" onclick="openEditSheet(${idx},${i})" title="Tap to edit">
       <div class="tl-left"><div class="tl-time">${esc(tl.time||'')}</div></div>
       <div class="tl-dot-col">
@@ -6045,7 +6145,7 @@ function renderDaySheet(idx) {
       <div class="tl-main ${typeClass}">
         <div class="tl-title">${esc(dispTitle)}${tl.platform?` <span class="tl-platform">P${esc(tl.platform)}</span>`:''}</div>
         ${tl.stars?`<div class="tl-stars">⭐ ${tl.stars}/5${tl.reviews?' · '+esc(/reviews?\s*$/i.test(String(tl.reviews))?String(tl.reviews):tl.reviews+' reviews'):''}${tl.hours?' · '+tl.hours:''}${tl.closedOn?' · ⚠️ Closed '+tl.closedOn:''}</div>`:''}
-        ${tl.type==='transport'?renderTransportCard(tl):tl.type==='photospot'?(()=>{const _explicit=tl.imageUrl||tl.photoUrl||'';const _sp=_explicit||getSpotPhoto(tl.title,d.city||'');const _sn=(tl.mapQuery||tl.title||'').replace(/^[^\w]*photospot:\s*/i,'').trim();const _wa=!_sp?` data-wiki-spot="${esc(_sn)}"`:'';;return`<div class="tl-ps-wrap"${_wa}>${_sp?`<img src="${esc(_sp)}" alt="${esc(dispTitle)}" class="tl-ps-photo" loading="${_explicit?'eager':'lazy'}" onerror="this.style.display='none'">`:''}`+(tl.tip?`<div class="tl-ps-tip">📸 ${esc(tl.tip)}</div>`:tl.detail?`<div class="tl-detail">${esc(tl.detail)}</div>`:'')+`</div>`})():(activityMedia+(tl.detail?`<div class="tl-detail">${esc(tl.detail)}</div>`:''))}
+        ${tl.type==='transport'?renderTransportCard(tl):tl.type==='photospot'?(()=>{const _explicit=tl.imageUrl||tl.photoUrl||'';const _sp=_explicit||getSpotPhoto(tl.title,d.city||'');const _sn=(tl.mapQuery||tl.title||'').replace(/^[^\w]*photospot:\s*/i,'').trim();const _wa='';return(_sp?'':_stopPhotoSlot(tl,d))+`<div class="tl-ps-wrap"${_wa}>${_sp?`<img src="${esc(_sp)}" alt="${esc(dispTitle)}" class="tl-ps-photo" loading="${_explicit?'eager':'lazy'}" onerror="this.style.display='none'">`:''}`+(tl.tip?`<div class="tl-ps-tip">📸 ${esc(tl.tip)}</div>`:tl.detail?`<div class="tl-detail">${esc(tl.detail)}</div>`:'')+`</div>`})():(activityMedia+(tl.detail?`<div class="tl-detail">${esc(tl.detail)}</div>`:''))}
         <div class="tl-tags">
           <span class="tl-tag ${typeClass}">${TYPE_ICONS[typeClass]||'🎯'} ${typeClass.charAt(0).toUpperCase()+typeClass.slice(1)}</span>
           ${bookLink}
