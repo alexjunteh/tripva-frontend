@@ -137,6 +137,36 @@
     return (state.actions || 0) >= 3;
   }
 
+  // Account copy of the list. Contract with GET/POST /api/user/maps/<slug>:
+  // a GET that is not 200 (503 {retry:true} = the store could not be read)
+  // means "unknown", not "empty". So nothing is POSTed until a GET has come
+  // back 200 and been merged in; otherwise the device list would be saved
+  // over an account list we failed to read.
+  //   read()  -> Promise<{ status, body }>   the GET
+  //   write() -> Promise<{ status }>         the POST of the merged list
+  //   merge(body)                            fold the account list into the device list
+  // Returns { read(), save() }; both reject with err.status on a non-200.
+  function accountSync(io) {
+    var done = null;
+    function read() {
+      if (done) return done;
+      done = Promise.resolve().then(io.read).then(function (r) {
+        if (!r || r.status !== 200) { var e = new Error('read ' + (r && r.status)); e.status = r && r.status; throw e; }
+        io.merge(r.body);
+        return true;
+      });
+      done.catch(function () { done = null; });
+      return done;
+    }
+    function save() {
+      return read().then(io.write).then(function (r) {
+        if (!r || r.status !== 200) { var e = new Error('save ' + (r && r.status)); e.status = r && r.status; throw e; }
+        return true;
+      });
+    }
+    return { read: read, save: save };
+  }
+
   function compactNumber(n) {
     n = Number(n) || 0;
     if (n >= 1e6) return (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M';
@@ -147,6 +177,7 @@
   return {
     KEY_PREFIX: KEY_PREFIX, loadList: loadList, saveList: saveList, toggle: toggle, mergeLists: mergeLists, matches: matches,
     filterPlaces: filterPlaces, progress: progress, tripCities: tripCities, suggestDays: suggestDays,
-    fromTag: fromTag, planUrl: planUrl, shouldAskSave: shouldAskSave, compactNumber: compactNumber, norm: norm
+    fromTag: fromTag, planUrl: planUrl, shouldAskSave: shouldAskSave, compactNumber: compactNumber, norm: norm,
+    accountSync: accountSync
   };
 });

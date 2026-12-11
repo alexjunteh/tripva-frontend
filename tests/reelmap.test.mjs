@@ -107,6 +107,36 @@ test('the funnel accepts the three map events', () => {
   assert.match(readFileSync(new URL('../assets/funnel.js', import.meta.url), 'utf8'), /'map_viewed', 'map_place_added', 'map_saved'/);
 });
 
+test('the account copy is never saved over a list that could not be read (503 = unknown, not empty)', async () => {
+  const log = [];
+  let getStatus = 503, account = { been: ['asakusa'], plan: [] };
+  let device = { been: [], plan: ['fushimi-inari'] };
+  const sync = RM.accountSync({
+    read: async () => { log.push('GET'); return getStatus === 200 ? { status: 200, body: account } : { status: getStatus }; },
+    write: async () => { log.push('POST'); account = device; return { status: 200 }; },
+    merge: d => { device = RM.mergeLists(device, d); },
+  });
+  // backend outage: the save is refused, nothing is POSTed, the account list is untouched
+  await assert.rejects(sync.save(), e => e.status === 503);
+  await assert.rejects(sync.read(), e => e.status === 503);
+  assert.deepEqual(log, ['GET', 'GET']);
+  assert.deepEqual(account, { been: ['asakusa'], plan: [] });
+  // the store is back: read, merge, then save the merged list
+  getStatus = 200;
+  assert.equal(await sync.save(), true);
+  assert.deepEqual(log, ['GET', 'GET', 'GET', 'POST']);
+  assert.deepEqual(account.been, ['asakusa']);
+  assert.deepEqual(account.plan, ['fushimi-inari']);
+  // one good read is enough for later saves
+  await sync.save();
+  assert.deepEqual(log.slice(-1), ['POST']);
+  assert.equal(log.filter(x => x === 'GET').length, 3);
+  // the page uses it for both the read and the save
+  assert.match(html, /RM\.accountSync\(/);
+  assert.match(html, /sync\.save\(\)/);
+  assert.doesNotMatch(html, /function accountSave[\s\S]{0,200}method: 'POST'/);
+});
+
 test('page data: 40-60 places, each citing its reel, no ratings', () => {
   assert.ok(data.places.length >= 40 && data.places.length <= 60, String(data.places.length));
   assert.equal(data.stats.places, data.places.length);

@@ -330,27 +330,30 @@ button{font-family:inherit}
   }
   var saveT;
   function queueAccountSave(){ clearTimeout(saveT); saveT = setTimeout(function(){ accountSave(false); }, 1200); }
+  // Never save over an account list we failed to read: RM.accountSync only
+  // POSTs after a GET came back 200 and was merged (a 503 means "try later").
+  var sync = RM.accountSync({
+    read: function(){ var s = session(); return fetch(BACKEND + '/api/user/maps/' + SLUG, { headers: { Authorization: 'Bearer ' + (s && s.access_token) } }).then(function(r){ return r.ok ? r.json().then(function(b){ return { status: r.status, body: b }; }) : { status: r.status }; }); },
+    write: function(){ var s = session(); return fetch(BACKEND + '/api/user/maps/' + SLUG, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s && s.access_token) }, body: JSON.stringify(list) }).then(function(r){ return { status: r.status }; }); },
+    merge: function(d){
+      var before = list.been.length + list.plan.length;
+      list = RM.mergeLists(list, d);
+      RM.saveList(SLUG, list, store);
+      if (list.been.length + list.plan.length !== before) { render(); fit(); }
+    }
+  });
   function accountSave(loud){
-    var s = session(); if (!s) { openSheet('button'); return; }
-    fetch(BACKEND + '/api/user/maps/' + SLUG, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify(list) })
-      .then(function(r){
-        if (r.ok) { if (loud) { toast('Saved to your account.'); funnel(function(F){ F.track('map_saved', { detail: SLUG }); }); } return; }
-        if (r.status === 401) { if (loud) openSheet('expired'); return; }
-        if (loud) toast('Saved on this device. Your account could not be reached right now.');
-      })
-      .catch(function(){ if (loud) toast('Saved on this device. Your account could not be reached right now.'); });
+    if (!session()) { openSheet('button'); return; }
+    sync.save().then(function(){
+      if (loud) { toast('Saved to your account.'); funnel(function(F){ F.track('map_saved', { detail: SLUG }); }); }
+    }).catch(function(e){
+      if (e && e.status === 401) { if (loud) openSheet('expired'); return; }
+      if (loud) toast('Saved on this device. Your account could not be reached right now.');
+    });
   }
   function mergeFromAccount(){
-    var s = session(); if (!s) return;
-    fetch(BACKEND + '/api/user/maps/' + SLUG, { headers: { Authorization: 'Bearer ' + s.access_token } })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if (!d) return;
-        var before = list.been.length + list.plan.length;
-        list = RM.mergeLists(list, d);
-        RM.saveList(SLUG, list, store);
-        if (list.been.length + list.plan.length !== before) { render(); fit(); }
-      }).catch(function(){});
+    if (!session()) return;
+    sync.read().catch(function(){});
   }
   // Back from Google: keep the session the way the trip page does, then save the list.
   function handleAuthHash(){
