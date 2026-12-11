@@ -18,19 +18,22 @@
   const THUMB = 960;
   const PHOTO_TYPES = { activity: 1, meal: 1, food: 1, photospot: 1 };
 
-  const BAD_FILE = /(\.svg|\.png|\.gif|\.tiff?|\.pdf|\.webm|\.ogv|map|flag|logo|locator|location|emblem|seal|coat.of.arms|diagram|chart|icon|plan\b|floor|menu|receipt|ticket|sign\b|signboard|poster|stamp|seal|banner|screenshot|drawing|engraving|painting|woodblock|ukiyo|postcard|ca\.\s?1[0-9]{3}|\b1[0-8][0-9]{2}\b)/i;
+  const BAD_FILE = /(\bRP-[FP]-|\bSFA\d|(?:\b|\d)bw\b|\bb&w\b|\bobjectnr\b|\.svg|\.png|\.gif|\.tiff?|\.pdf|\.webm|\.ogv|map|flag|logo|locator|location|emblem|seal|coat.of.arms|diagram|chart|icon|plan\b|floor|menu|receipt|ticket|sign\b|signboard|poster|stamp|seal|banner|screenshot|drawing|engraving|painting|woodblock|ukiyo|postcard|ca\.\s?1[0-9]{3}|\b1[0-8][0-9]{2}\b)/i;
   // Commons categories that mark a picture OF something else (Renoir's "Le Moulin de la
   // Galette" painting matched the Montmartre windmill by title alone, 11 Dec 2026).
-  const BAD_CATEGORY = /(\bartworks?\b|PD-Art|\bpaintings?\b|\bdrawings?\b|engravings?|lithograph|woodcut|ukiyo-?e|\bprints? (of|by|in)\b|illustrations?|postcards?|portraits?|\bmaps? of\b|coats? of arms|logos?\b|sculptures? by|museum collection|photographs by .* \(1[0-8]\d\d)/i;
+  const BAD_CATEGORY = /(\bartworks?\b|PD-Art|archiv|black and white|stereo ?(cards?|graphs?|views?)|historical (images|photographs)|Collections of the|street art|graffiti|murals?\b|\bsigns\b|\bpaintings?\b|\bdrawings?\b|engravings?|lithograph|woodcut|ukiyo-?e|\bprints? (of|by|in)\b|illustrations?|postcards?|portraits?|\bmaps? of\b|coats? of arms|logos?\b|sculptures? by|museum collection|photographs by .* \(1[0-8]\d\d)/i;
   // A file whose title adds one of these, when the venue does not, shows something else.
-  const CONFLICT = ['station', 'stadium', 'airport', 'hotel', 'university', 'school', 'hospital', 'bus', 'train', 'map', 'portrait', 'emperor', 'statue', 'grave', 'tomb', 'interior', 'toilet', 'parking', 'construction', 'demolition', 'fire', 'flood', 'protest', 'exhibition', 'concert', 'match'];
+  const CONFLICT = ['station', 'stadium', 'airport', 'hotel', 'university', 'school', 'hospital', 'bus', 'train', 'map', 'portrait', 'emperor', 'statue', 'grave', 'tomb', 'interior', 'toilet', 'parking', 'construction', 'demolition', 'fire', 'flood', 'protest', 'exhibition', 'concert', 'match',
+    // eval 11 Dec: bank branch, Seibu train, a railway level crossing, a street named after the place
+    'bank', 'branch', 'line', 'series', 'railway', 'platform', 'players', 'volleyball', 'football', 'tournament', 'championship', 'marathon', 'race',
+    'artist', 'performer', 'busker', 'hof', 'straat', 'gracht', 'plein', 'rue', 'calle', 'strasse'];
   // Words that describe a kind of place, not which one.
   const TYPE_WORDS = new Set(('temple shrine jinja jingu taisha ji dera museum musee museo gallery park garden gardens national palace castle tower bridge church cathedral basilica chapel mosque square plaza street road avenue lane alley market markets hall house center centre building monument memorial lake river beach bay island mount mt mountain hill falls waterfall viewpoint view observatory deck station district quarter town village area zoo aquarium theatre theater opera library fort fortress gate port harbour harbor pier canal ring promenade walk trail ropeway cable car tea ceremony experience tour cafe caffe coffee bar pub restaurant bistro brasserie trattoria izakaya diner bakery space shop store mall center flagship crossing').split(' '));
   // Generic eat/drink/stay words: a venue that is only these (plus area or food words) names no single place.
   const VENUE_KIND = new Set(('restaurant restaurants bistro bistros cafe cafes caffe coffee bar bars pub pubs izakaya izakayas diner eatery eateries bakery bakeries brasserie trattoria tavern taverna stall stalls stand canteen foodcourt court dining lounge hotel hostel resort ryokan accommodation airbnb apartment hall spa').split(' '));
   const FOOD_WORDS = new Set(('breakfast brunch lunch dinner supper snack snacks drinks drink cocktail cocktails coffee tea dessert desserts local traditional authentic casual fine group team family farewell welcome light quick optional final first last street food foods seafood sushi ramen udon soba unagi eel tempura tonkatsu yakitori yakiniku kaiseki okonomiyaki takoyaki gyoza noodle noodles curry tapas paella pintxos pizza pasta gelato wine beer sake vegan vegetarian halal bbq grill steak burger burgers dim sum dumpling dumplings pho noodle hawker thai indian french italian japanese spanish chinese korean mexican vietnamese canal side canalside rooftop lakeside beachside riverside seaside nearby near or and karaoke nightlife shopping area district style').split(' '));
   const STOP = new Set(('a an the of de del della di du des la le les el los las and or in at on to near by with for from y e et und & visit explore exploring discover stroll walk tour trip morning afternoon evening night sunset sunrise dawn day free time independent exploration experience optional quick').split(' '));
-  const LOGISTICS = /\b(station|airport|terminal|bus stop|check.?in|check.?out|luggage|lounge|hotel|hostel|resort|ryokan|airbnb|apartment|accommodation|transfer|depart|arrival|arrive)\b/i;
+  const LOGISTICS = /\b(shinkansen|station|airport|terminal|bus stop|check.?in|check.?out|luggage|lounge|hotel|hostel|resort|ryokan|airbnb|apartment|accommodation|transfer|depart|arrival|arrive)\b/i;
 
   // Lower-case, strip accents, macrons and punctuation; "Sensō-ji" -> "senso ji".
   const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -119,6 +122,23 @@
     const tw = new Set(t.split(' '));
     const need = needWords(venue, city);
     if (!need.length) return false;
+    // "Ashley Frazier at Karon Viewpoint" is a photo of a person: a leading
+    // capitalised name that is not part of the venue, then "at"/"in".
+    const pm = /^(?:File:)?([A-Z][a-z]+) ([A-Z][a-z]+) (?:at|in) /.exec(String(fileTitle || ''));
+    if (pm && !words(venue).includes(fold(pm[1])) && !words(venue).includes(fold(pm[2]))) return false;
+    // "Shinjuku from Tokyo City View @ Roppongi Hills" is a photo OF Shinjuku:
+    // the venue must be named before any "from"/"@" in the title.
+    const raw = String(fileTitle || '').replace(/^File:/i, '');
+    const cut = raw.search(/\b(from|seen from|view from|viewed from)\b| @ /i);
+    const head = cut > 0 ? fold(raw.slice(0, cut)) : t, hc = head.replace(/ /g, '');
+    if (!need.some(w => hc.includes(w))) return false;
+    // A name that is mostly the city ("Tokyo Tower") must appear as one phrase.
+    const cw = new Set(words(city));
+    const vn = words(venue).filter(w => !STOP.has(w));
+    if (vn.length <= 2 && distinctive(venue).every(w => cw.has(w))) {
+      const phrase = vn.join('');
+      if (!t.split(' ').filter(w => !STOP.has(w)).join('').includes(phrase)) return false;
+    }
     for (const w of need) {
       if (w.length <= 3 ? !tw.has(w) : !tc.includes(w)) return false;
     }

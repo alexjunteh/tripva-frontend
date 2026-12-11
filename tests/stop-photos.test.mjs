@@ -90,6 +90,35 @@ test('one photo is shown once per day, on its first stop', () => {
   assert.match(fn, /getAttribute\('src'\) === pick\.url\)\) return/);
 });
 
+test('the 11 Dec contact-sheet misses stay rejected', () => {
+  const miss = [
+    ['File:Yamanashi Chuo Bank Shinjuku Branch.jpg', 'Shinjuku', 'Yamanashi'],
+    ['File:Seibu-Shinjuku-Line Series3000 Series2000.jpg', 'Shinjuku', 'Saitama'],
+    ['File:Shinjuku from Tokyo City View @ Roppongi Hills (9080453717).jpg', 'Roppongi Hills', 'Tokyo'],
+    ['File:Shibuya skyline from Tokyu Plaza in Omotesando, Harajuku, Tokyo, 2024.jpg', 'Harajuku', 'Tokyo'],
+    ['File:Mode Gakuen Cocoon Tower in the evening with blue sky Tokyo Japan.jpg', 'Tokyo Tower', 'Tokyo'],
+    ['File:Shinjuku-Saboten Delica Nagasaki-Ginza-Shotengai branch 2018-07-12.jpg', 'Ginza', 'Tokyo'],
+    ['File:Hof van Versailles.jpg', 'Versailles', 'Amsterdam'],
+    ['File:Italian beach volleyball players on Karon Beach, Phuket THX 8188b.jpg', 'Karon Beach', 'Karon'],
+    ['File:Umaya road level crossing over Shonan-Shinjuku Line and Saikyo Line, Shibuya.jpg', 'Shibuya Crossing', 'Tokyo'],
+  ];
+  for (const [f, v, c] of miss) assert.ok(!S.titleMatches(f, v, c), f);
+  for (const f of ['Nederland,Amsterdam,Jodenbuurt, SFA001003736.jpg', 'Versailles, RP-F-F24962.jpg', 'Ashley Frazier at Karon Viewpoint.jpg'])
+    assert.equal(S.pickFromResponse(resp(file(f)), f.includes('Jodenbuurt') ? 'Jodenbuurt' : f.includes('Karon') ? 'Karon Viewpoint' : 'Versailles', null, 'X'), null, f);
+  assert.equal(S.venueOf({ type: 'activity', title: 'Ride the Tokaido Shinkansen', mapQuery: 'Tokaido Shinkansen, Kyoto, Japan' }), null);
+  // and the right ones still pass
+  assert.ok(S.titleMatches('File:Tokyo Tower at night 2020.jpg', 'Tokyo Tower', 'Tokyo'));
+  assert.ok(S.titleMatches('File:Looking toward Meiji Shrine from Tokyo Metropolitan Government Building.jpg', 'Meiji Shrine', 'Tokyo'));
+  assert.ok(S.titleMatches('File:Kalverstraat Amsterdam 2015.jpg', 'Kalverstraat', 'Amsterdam'));
+  assert.ok(S.titleMatches('File:Kurazukuri Street in Little Edo.jpg', 'Kurazukuri Street', 'Saitama'));
+  assert.ok(S.titleMatches('File:Otome road in Ikebukuro, Tokyo, Japan.jpg', 'Otome Road', 'Tokyo'));
+  assert.ok(S.titleMatches('File:Izakaya alley in Kabuki-chō, Shinjuku, Tokyo, Japan, 2024 May.jpg', 'Shinjuku Izakaya Alley', 'Tokyo (Shinjuku)'));
+  assert.ok(!S.titleMatches('File:Artist La Rambla 3.JPG', 'La Rambla', 'Barcelona'));
+  assert.equal(S.pickFromResponse(resp(file('Sagrada Familia March 2015-19bw.jpg')), 'Sagrada Familia', null, 'Barcelona'), null);
+  assert.ok(!S.titleMatches('File:Red Light District @ De Pijp @ Amsterdam (16456270588).jpg', 'De Pijp District', 'Amsterdam'));
+  assert.equal(S.pickFromResponse(resp(file('Jodenbuurt in Amsterdam, objectnr SA 35756.jpg')), 'Jodenbuurt', null, 'Amsterdam'), null);
+});
+
 test('nothing that passes means no photo, never a fallback', () => {
   assert.equal(S.pickFromResponse(resp(file('Tokyo street.jpg')), 'Senso-ji Temple', TOKYO, 'Tokyo'), null);
   assert.equal(S.pickFromResponse({}, 'Senso-ji Temple', TOKYO, 'Tokyo'), null);
