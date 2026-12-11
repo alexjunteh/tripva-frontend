@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a12">
+<meta name="robots" content="noindex">
+<title>Japan: the places that went viral — Tripva map</title>
+<meta name="description" content="56 places in Japan from the Instagram reels that beat their creator's usual views, each with its original reel, a Google Maps link and a tick for the places you've been. Turn your picks into a day-by-day trip.">
+<link rel="canonical" href="https://tripva.app/maps/japan">
+<meta property="og:site_name" content="Tripva">
+<meta property="og:title" content="Japan: the places that went viral">
+<meta property="og:description" content="56 places from 64 Instagram reels. Tick where you've been, add the rest to a day-by-day trip.">
+<meta property="og:url" content="https://tripva.app/maps/japan">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://tripai-backend.vercel.app">
+<script defer data-domain="tripva.app" src="https://plausible.io/js/script.js"></script>
+<script defer src="/assets/utm.js"></script>
+<script defer src="/assets/funnel.js"></script>
+<script src="/assets/reelmap.js"></script>
+<style>
+:root{
+  --bg:#0A0B10;--surface:#13151E;--surface-2:#1A1D29;--elevated:#21253A;
+  --text:#F2F2EF;--text-m:rgba(242,242,239,.72);--text-d:rgba(242,242,239,.48);
+  --line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.14);
+  --accent:#7C6AF7;--accent-s:#5A4DD3;--gold:#D4A84B;--ink:#95B5FF;--ok:#4ADE80;
+  --font-display:'Cormorant Garamond','Times New Roman',serif;
+  --font-body:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --r-s:8px;--r-m:14px;--r-l:20px;--r-full:999px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--ink)}
+button{font-family:inherit}
+.rm-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 0}
+.rm-logo{display:flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.01em}
+.rm-logo img{width:26px;height:26px}
+.rm-toplink{color:var(--text-m);font-size:14px;text-decoration:none;min-height:44px;display:flex;align-items:center}
+.rm-head{padding:14px 16px 12px}
+.rm-kicker{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.rm-head h1{font-family:var(--font-display);font-weight:600;font-size:clamp(2rem,6vw + .5rem,3rem);line-height:1.05;margin:4px 0 8px}
+.rm-sub{color:var(--text-m);font-size:14.5px;margin:0}
+.rm-progress{margin-top:12px;display:flex;align-items:center;gap:12px}
+.rm-progress-txt{font-size:14px;font-weight:600;white-space:nowrap}
+.rm-progress-txt b{color:var(--ok)}
+.rm-bar{flex:1;height:6px;border-radius:var(--r-full);background:var(--surface-2);overflow:hidden}
+.rm-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .4s var(--ease)}
+.rm-layout{display:block}
+.rm-mapwrap{position:relative;height:40vh;min-height:240px;max-height:420px;margin:0 16px;border-radius:var(--r-l);overflow:hidden;border:1px solid var(--line);background:var(--surface)}
+#rmMap{position:absolute;inset:0}
+.tv-dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.leaflet-container{background:#1b1d27;font-family:var(--font-body)}
+.leaflet-control-attribution{background:rgba(10,10,20,.65)!important;color:#aaa!important;font-size:9px}
+.leaflet-control-attribution a{color:#ccd!important}
+.leaflet-tooltip.rm-tip{background:var(--elevated);color:var(--text);border:1px solid var(--line-2);font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.leaflet-tooltip.rm-tip:before{display:none}
+.rm-controls{position:sticky;top:0;z-index:500;background:rgba(10,11,16,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.rm-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 10px}
+.rm-tabs::-webkit-scrollbar{display:none}
+.rm-tab{flex:0 0 auto;min-height:38px;padding:0 14px;border-radius:var(--r-full);border:1px solid var(--line-2);background:var(--surface);color:var(--text-m);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.rm-tab span{opacity:.6;font-weight:500;margin-left:4px}
+.rm-tab[aria-selected="true"]{background:var(--text);color:#111;border-color:var(--text)}
+.rm-row{display:flex;gap:8px;align-items:center}
+.rm-search{flex:1;min-width:0;min-height:44px;padding:0 14px;border-radius:var(--r-m);border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:16px}
+.rm-search::placeholder{color:var(--text-d)}
+.rm-toggle{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:var(--r-m);border:1px solid var(--line-2);background:var(--surface);color:var(--text-m);font-size:13.5px;font-weight:600;cursor:pointer}
+.rm-toggle .sw{width:30px;height:18px;border-radius:9px;background:var(--elevated);position:relative;transition:background .2s}
+.rm-toggle .sw:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.rm-toggle[aria-pressed="true"]{color:var(--text);border-color:var(--ok)}
+.rm-toggle[aria-pressed="true"] .sw{background:var(--ok)}
+.rm-toggle[aria-pressed="true"] .sw:after{transform:translateX(12px)}
+.rm-count{font-size:13px;color:var(--text-d);padding:10px 16px 0}
+.rm-list{list-style:none;margin:0;padding:8px 16px 140px;display:grid;gap:12px}
+.rm-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:16px;transition:border-color .3s,box-shadow .3s;scroll-margin-top:150px}
+.rm-card.flash{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,106,247,.25)}
+.rm-card.is-been{border-color:rgba(74,222,128,.35)}
+.rm-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-d)}
+.rm-type{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:var(--r-full);background:rgba(124,106,247,.16);color:#c7bfff;font-weight:600;font-size:12px;letter-spacing:.02em}
+.rm-hot{margin-left:auto;color:var(--gold);font-weight:700;font-size:12px}
+.rm-name{font-family:var(--font-display);font-weight:600;font-size:1.55rem;line-height:1.15;margin:8px 0 6px;cursor:pointer}
+.rm-quote{margin:0 0 10px;color:var(--text-m);font-size:14.5px;line-height:1.55}
+.rm-quote cite{font-style:normal;color:var(--text-d);white-space:nowrap}
+.rm-proof{font-size:13px;color:var(--text-m);margin-bottom:12px}
+.rm-proof b{color:var(--text)}
+.rm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rm-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 10px;border-radius:var(--r-m);border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+.rm-btn.rm-been[aria-pressed="true"]{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.55);color:var(--ok)}
+.rm-btn.rm-add{background:var(--accent);border-color:var(--accent)}
+.rm-btn.rm-add[aria-pressed="true"]{background:transparent;border-color:var(--accent);color:#c7bfff}
+.rm-btn.ghost{background:transparent;color:var(--text-m);font-weight:500}
+.rm-empty{color:var(--text-m);text-align:center;padding:32px 16px}
+.rm-foot{color:var(--text-d);font-size:12.5px;padding:0 16px 150px;max-width:720px}
+.rm-dock{position:fixed;left:0;right:0;bottom:0;z-index:600;padding:10px 12px calc(10px + var(--safe-b));background:rgba(19,21,30,.97);border-top:1px solid var(--line-2);display:flex;gap:8px;align-items:center;transform:translateY(110%);transition:transform .35s var(--ease)}
+.rm-dock.show{transform:translateY(0)}
+.rm-dock-txt{flex:1;min-width:0;font-size:13.5px;color:var(--text-m);line-height:1.3}
+.rm-dock-txt b{color:var(--text)}
+.rm-dock .rm-btn{flex:0 0 auto;padding:0 14px}
+.rm-dock a.rm-btn{background:var(--accent);border-color:var(--accent)}
+.rm-dock a.rm-btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.save-sheet{position:fixed;left:50%;bottom:calc(12px + var(--safe-b));width:calc(100% - 24px);max-width:420px;z-index:700;background:#1a1624;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 18px 12px;box-shadow:0 18px 48px rgba(0,0,0,.55);color:#f5f0e8;transform:translate(-50%,calc(100% + 120px));transition:transform .35s var(--ease);visibility:hidden}
+.save-sheet.open{transform:translate(-50%,0);visibility:visible}
+.save-sheet .ss-x{position:absolute;right:10px;top:8px;background:none;border:none;color:#a89e96;font-size:22px;cursor:pointer;min-width:44px;min-height:44px}
+.save-sheet .ss-title{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 40px 4px 0}
+.save-sheet .ss-sub{font-size:13.5px;color:#c9c0b6;line-height:1.5;margin-bottom:14px}
+.save-sheet .ss-google{width:100%;min-height:48px;padding:12px;background:#fff;color:#1f1f1f;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.save-sheet .ss-google:disabled{opacity:.7}
+.save-sheet .ss-row{display:flex;justify-content:center;margin-top:6px}
+.save-sheet .ss-link{background:none;border:none;color:#a89e96;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px}
+.rm-toast{position:fixed;left:50%;top:16px;z-index:800;transform:translate(-50%,-140%);background:var(--elevated);border:1px solid var(--line-2);color:var(--text);padding:10px 16px;border-radius:var(--r-m);font-size:14px;max-width:calc(100% - 32px);transition:transform .3s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.rm-toast.show{transform:translate(-50%,0)}
+@media (min-width:1024px){
+  .rm-top,.rm-head{padding-left:32px;padding-right:32px}
+  .rm-layout{display:grid;grid-template-columns:minmax(420px,520px) 1fr;gap:0;align-items:start}
+  .rm-side{min-width:0}
+  .rm-mapwrap{position:sticky;top:0;height:100vh;max-height:none;margin:0;border-radius:0;border:none;border-left:1px solid var(--line);order:2}
+  .rm-controls{padding-left:32px;padding-right:32px}
+  .rm-tabs{margin:0 -32px;padding:0 32px 10px}
+  .rm-count{padding-left:32px}
+  .rm-list{padding:8px 32px 120px}
+  .rm-foot{padding:0 32px 120px}
+  .rm-dock{left:0;right:auto;width:min(520px,40vw);border-right:1px solid var(--line-2)}
+  .save-sheet{left:auto;right:28px;bottom:28px;transform:translateY(calc(100% + 60px))}
+  .save-sheet.open{transform:translateY(0)}
+}
+@media (max-width:375px){html,body{font-size:15px}.rm-toggle .lbl{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="rm-layout">
+  <div class="rm-side">
+    <div class="rm-top">
+      <a class="rm-logo" href="/"><img src="/icon.svg" alt="" width="26" height="26">Tripva</a>
+      <a class="rm-toplink" href="/plan?destination=Japan&amp;from=reelmap-japan">Plan a Japan trip</a>
+    </div>
+    <header class="rm-head">
+      <div class="rm-kicker">Viral reel map</div>
+      <h1 id="rmTitle">Japan: the places that went viral</h1>
+      <p class="rm-sub" id="rmSub">Loading the places…</p>
+      <div class="rm-progress" aria-live="polite">
+        <div class="rm-progress-txt" id="rmProgress">Been there <b>0</b>/0</div>
+        <div class="rm-bar" aria-hidden="true"><i id="rmBar"></i></div>
+      </div>
+    </header>
+    <div class="rm-mapwrap rm-mapwrap-m" id="rmMapM"></div>
+    <div class="rm-controls">
+      <div class="rm-tabs" id="rmTabs" role="tablist" aria-label="Areas"></div>
+      <div class="rm-row">
+        <input class="rm-search" id="rmSearch" type="search" placeholder="Search ramen, onsen, Kyoto…" aria-label="Search places" autocomplete="off">
+        <button class="rm-toggle" id="rmUnvisited" type="button" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span class="lbl">Only not visited</span></button>
+      </div>
+    </div>
+    <div class="rm-count" id="rmCount"></div>
+    <ul class="rm-list" id="rmList"></ul>
+    <p class="rm-foot" id="rmFoot">Every place here was named in a public Instagram reel; the words on each card are the creator's own caption. Views and each creator's usual (median) views were read from Instagram on <span id="rmPulled"></span>. Tap “Watch reel” to see the original. Tripva is not affiliated with these creators. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+  </div>
+  <div class="rm-mapwrap rm-mapwrap-d" id="rmMapD"><div id="rmMap" role="region" aria-label="Map of the places"></div></div>
+</div>
+
+<div class="rm-dock" id="rmDock" aria-live="polite">
+  <div class="rm-dock-txt" id="rmDockTxt"></div>
+  <button class="rm-btn ghost" id="rmSave" type="button">Save</button>
+  <a class="rm-btn" id="rmPlan" href="/plan" aria-disabled="true">Plan my trip →</a>
+</div>
+
+<div id="saveSheet" class="save-sheet" role="dialog" aria-modal="false" aria-labelledby="saveSheetTitle" aria-hidden="true">
+  <button class="ss-x" type="button" aria-label="Not now" id="ssX">&#215;</button>
+  <div class="ss-title" id="saveSheetTitle">Save your Japan list</div>
+  <div class="ss-sub" id="saveSheetSub">Keep your ticks and your trip picks on any device. Free, no password. Your list already works on this phone without an account.</div>
+  <button class="ss-google" id="saveSheetGoogleBtn" type="button">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0124 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 01-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
+    <span>Save with Google</span>
+  </button>
+  <div class="ss-row"><button class="ss-link" type="button" id="ssNotNow">Not now</button></div>
+</div>
+<div class="rm-toast" id="rmToast" role="status"></div>
+
+<script>
+(function(){
+  var SLUG = 'japan';
+  var BACKEND = 'https://tripai-backend.vercel.app';
+  var RM = window.TripvaReelMap;
+  var store = (function(){ try { return localStorage; } catch(e) { return null; } })();
+  var DISMISS_KEY = 'tripva_reelmap_ask_dismissed:' + SLUG;
+  var ASKED_KEY = 'tripva_reelmap_asked:' + SLUG;
+  var PENDING_KEY = 'tripva_reelmap_pending_save';
+  var data = null, list = RM.loadList(SLUG, store), state = { region: 'all', q: '', unvisitedOnly: false };
+  var actions = 0, map = null, markers = {}, labels = {};
+  var $ = function(id){ return document.getElementById(id); };
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+  function funnel(fn){ var n = 0; (function go(){ if (window.TripvaFunnel) { try { fn(window.TripvaFunnel); } catch(e) {} } else if (n++ < 40) setTimeout(go, 150); })(); }
+  function ss(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch(e) { return null; } }
+  function session(){ try { var s = JSON.parse(localStorage.getItem('tripva_session') || 'null'); return s && s.access_token ? s : null; } catch(e) { return null; } }
+  var toastT;
+  function toast(msg){ var t = $('rmToast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('show'); }, 3200); }
+  function fmtDate(iso){ try { return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch(e) { return iso; } }
+
+  // ── Map ──
+  function placeMap(){
+    // One map element, moved between the phone slot (above the list) and the desktop column.
+    var el = $('rmMap');
+    var slot = window.matchMedia('(min-width:1024px)').matches ? $('rmMapD') : $('rmMapM');
+    if (el.parentNode !== slot) { slot.appendChild(el); if (map) setTimeout(function(){ map.invalidateSize(); }, 50); }
+    $('rmMapM').style.display = slot === $('rmMapM') ? '' : 'none';
+    $('rmMapD').style.display = slot === $('rmMapD') ? '' : 'none';
+  }
+  function color(p){ return list.been.indexOf(p.id) !== -1 ? '#4ADE80' : (p.reel.breakout ? '#D4A84B' : '#7C6AF7'); }
+  function initMap(){
+    if (!window.L || map) return;
+    map = L.map('rmMap', { zoomControl: true, attributionControl: true, scrollWheelZoom: false, tap: true }).setView([36.2, 138.2], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, className: 'tv-dark-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+    data.places.forEach(function(p){
+      var m = L.circleMarker([p.lat, p.lng], { radius: p.reel.breakout ? 8 : 6, color: '#0A0B10', weight: 2, fillColor: color(p), fillOpacity: .95 });
+      m.bindTooltip(p.name, { className: 'rm-tip', direction: 'top', offset: [0, -6] });
+      m.on('click', function(){ focusCard(p.id); });
+      m.addTo(map);
+      markers[p.id] = m;
+    });
+    fit();
+  }
+  function fit(){
+    if (!map) return;
+    var shown = RM.filterPlaces(data.places, filterOpts());
+    data.places.forEach(function(p){
+      var m = markers[p.id]; if (!m) return;
+      var on = shown.indexOf(p) !== -1;
+      m.setStyle({ fillColor: color(p), fillOpacity: on ? .95 : .12, opacity: on ? 1 : .2 });
+    });
+    if (shown.length) map.fitBounds(L.latLngBounds(shown.map(function(p){ return [p.lat, p.lng]; })), { padding: [28, 28], maxZoom: 12, animate: true });
+  }
+  function loadLeaflet(){
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    s.onload = initMap;
+    s.onerror = function(){ $('rmMap').innerHTML = '<p class="rm-empty">The map could not load. Every place is still in the list below.</p>'; };
+    document.head.appendChild(s);
+  }
+
+  // ── List ──
+  function filterOpts(){ return { region: state.region, q: state.q, unvisitedOnly: state.unvisitedOnly, been: list.been, regionLabels: labels }; }
+  function card(p){
+    var been = list.been.indexOf(p.id) !== -1, added = list.plan.indexOf(p.id) !== -1, r = p.reel;
+    return '<li class="rm-card' + (been ? ' is-been' : '') + '" id="card-' + esc(p.id) + '" data-id="' + esc(p.id) + '">' +
+      '<div class="rm-meta"><span class="rm-type">' + esc(p.typeLabel) + '</span><span>' + esc(p.city) + ' · ' + esc(labels[p.region] || '') + '</span>' +
+      (r.breakout ? '<span class="rm-hot" title="At least 3× the creator\'s usual views">' + esc(r.multiple) + '× usual</span>' : '') + '</div>' +
+      '<h2 class="rm-name" data-act="focus">' + esc(p.name) + '</h2>' +
+      '<p class="rm-quote">“' + esc(p.quote) + '” <cite>@' + esc(r.username) + '</cite></p>' +
+      '<div class="rm-proof">▶ <b>' + RM.compactNumber(r.views) + ' views</b> · ' + esc(r.multiple) + '× @' + esc(r.username) + '’s usual' + (p.sources.length > 1 ? ' · in ' + p.sources.length + ' reels' : '') + '</div>' +
+      '<div class="rm-actions">' +
+        '<button class="rm-btn rm-been" type="button" data-act="been" aria-pressed="' + been + '">' + (been ? '✓ Been there' : 'Been there') + '</button>' +
+        '<button class="rm-btn rm-add" type="button" data-act="add" aria-pressed="' + added + '">' + (added ? '✓ In my trip' : '+ Add to my trip') + '</button>' +
+        '<a class="rm-btn ghost rm-gmaps" href="' + esc(p.maps) + '" target="_blank" rel="noopener">Google Maps ↗</a>' +
+        '<a class="rm-btn ghost rm-reel" href="' + esc(r.url) + '" target="_blank" rel="noopener">Watch reel ↗</a>' +
+      '</div></li>';
+  }
+  function render(){
+    var shown = RM.filterPlaces(data.places, filterOpts());
+    $('rmList').innerHTML = shown.length ? shown.map(card).join('') : '<li class="rm-empty">' + (state.unvisitedOnly && !state.q ? 'You have been to every place here. 🎌' : 'No place matches. Try another word or area.') + '</li>';
+    $('rmCount').textContent = shown.length + ' of ' + data.places.length + ' places';
+    var pr = RM.progress(list.been, data.places);
+    $('rmProgress').innerHTML = 'Been there <b>' + pr.done + '</b>/' + pr.total;
+    $('rmBar').style.width = pr.pct + '%';
+    dock();
+  }
+  function dock(){
+    var n = list.plan.length, b = list.been.length, url = RM.planUrl(list.plan, data.places, SLUG);
+    $('rmDock').classList.toggle('show', n + b > 0);
+    $('rmDockTxt').innerHTML = n ? '<b>' + n + ' place' + (n > 1 ? 's' : '') + '</b> in your trip · ' + esc(RM.tripCities(list.plan, data.places).join(', ')) : '<b>' + b + '</b> been there · add a place to plan a trip';
+    var a = $('rmPlan');
+    a.setAttribute('href', url || '/plan');
+    a.setAttribute('aria-disabled', url ? 'false' : 'true');
+  }
+  function focusCard(id){
+    if (state.region !== 'all' || state.q || state.unvisitedOnly) {
+      var p = data.places.filter(function(x){ return x.id === id; })[0];
+      if (p && RM.filterPlaces([p], filterOpts()).length === 0) { state.region = 'all'; state.q = ''; state.unvisitedOnly = false; $('rmSearch').value = ''; syncControls(); render(); }
+    }
+    var el = $('card-' + id); if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('flash'); setTimeout(function(){ el.classList.remove('flash'); }, 1600);
+  }
+  function syncControls(){
+    Array.prototype.forEach.call(document.querySelectorAll('.rm-tab'), function(t){ t.setAttribute('aria-selected', String(t.dataset.region === state.region)); });
+    $('rmUnvisited').setAttribute('aria-pressed', String(state.unvisitedOnly));
+  }
+
+  // ── The list: ticks and adds, on this device first ──
+  function act(kind, id){
+    list = RM.toggle(list, kind === 'been' ? 'been' : 'plan', id);
+    RM.saveList(SLUG, list, store);
+    var added = kind === 'add' && list.plan.indexOf(id) !== -1;
+    if (added) funnel(function(F){ F.track('map_place_added', { detail: id }); });
+    if (session()) queueAccountSave();
+    actions++;
+    render(); fit();
+    if (added) toast('Added. Tap “Plan my trip” when you are ready.');
+    if (RM.shouldAskSave({ signedIn: !!session(), askedThisSession: !!ss(ASKED_KEY), dismissed: !!(store && store.getItem(DISMISS_KEY)), actions: actions })) openSheet('auto');
+  }
+
+  // ── Save to account (the existing Google sign-in) ──
+  function openSheet(why){
+    ss(ASKED_KEY, '1');
+    var s = $('saveSheet'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false');
+    funnel(function(F){ F.track('signup_prompt_shown', { detail: 'reelmap-' + why }); });
+  }
+  function closeSheet(dismiss){
+    var s = $('saveSheet'); s.classList.remove('open'); s.setAttribute('aria-hidden', 'true');
+    if (dismiss) try { store.setItem(DISMISS_KEY, '1'); } catch(e) {}
+  }
+  function startGoogle(){
+    var btn = $('saveSheetGoogleBtn'), sp = btn.querySelector('span'); btn.disabled = true; sp.textContent = 'Redirecting…';
+    var returnTo = location.origin + location.pathname;
+    try { localStorage.setItem('tripva_return_trip', JSON.stringify({ url: returnTo, ts: Date.now() })); localStorage.setItem(PENDING_KEY, SLUG); } catch(e) {}
+    try { sessionStorage.setItem('tripva_signup_method', 'google'); } catch(e) {}
+    funnel(function(F){ F.track('signup_started', { detail: 'google' }); });
+    fetch(BACKEND + '/api/user/oauth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'google', returnTo: returnTo }) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (d && d.url) { location.href = d.url; return; } throw new Error(d && (d.message || d.error) || 'no url'); })
+      .catch(function(){ btn.disabled = false; sp.textContent = 'Save with Google'; toast('Google sign-in is unavailable right now. Your list is kept on this device.'); });
+  }
+  var saveT;
+  function queueAccountSave(){ clearTimeout(saveT); saveT = setTimeout(function(){ accountSave(false); }, 1200); }
+  function accountSave(loud){
+    var s = session(); if (!s) { openSheet('button'); return; }
+    fetch(BACKEND + '/api/user/maps/' + SLUG, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify(list) })
+      .then(function(r){
+        if (r.ok) { if (loud) { toast('Saved to your account.'); funnel(function(F){ F.track('map_saved', { detail: SLUG }); }); } return; }
+        if (r.status === 401) { if (loud) openSheet('expired'); return; }
+        if (loud) toast('Saved on this device. Your account could not be reached right now.');
+      })
+      .catch(function(){ if (loud) toast('Saved on this device. Your account could not be reached right now.'); });
+  }
+  function mergeFromAccount(){
+    var s = session(); if (!s) return;
+    fetch(BACKEND + '/api/user/maps/' + SLUG, { headers: { Authorization: 'Bearer ' + s.access_token } })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d) return;
+        var before = list.been.length + list.plan.length;
+        list = RM.mergeLists(list, d);
+        RM.saveList(SLUG, list, store);
+        if (list.been.length + list.plan.length !== before) { render(); fit(); }
+      }).catch(function(){});
+  }
+  // Back from Google: keep the session the way the trip page does, then save the list.
+  function handleAuthHash(){
+    var h = location.hash;
+    if (!h || h.indexOf('access_token=') === -1) return;
+    var p = new URLSearchParams(h.slice(1));
+    var sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: Date.now() + parseInt(p.get('expires_in') || '3600', 10) * 1000 };
+    try { localStorage.setItem('tripva_session', JSON.stringify(sess)); if (window.TripvaUtm) TripvaUtm.sync(sess); } catch(e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    try { localStorage.removeItem('tripva_return_trip'); } catch(e) {}
+    var method = 'google'; try { method = sessionStorage.getItem('tripva_signup_method') || 'google'; sessionStorage.removeItem('tripva_signup_method'); } catch(e) {}
+    funnel(function(F){ F.track('signed_in', { detail: method }); });
+    var pending = null; try { pending = localStorage.getItem(PENDING_KEY); localStorage.removeItem(PENDING_KEY); } catch(e) {}
+    if (pending === SLUG) accountSave(true);
+  }
+
+  // ── Wire up ──
+  function build(d){
+    data = d;
+    d.regions.forEach(function(r){ labels[r.id] = r.label; });
+    $('rmSub').textContent = d.stats.places + ' places from ' + d.stats.reels + ' Instagram reels by ' + d.stats.creators + ' creators, ' + RM.compactNumber(d.stats.views) + ' views between them. Tick where you’ve been, add the rest to a trip.';
+    $('rmPulled').textContent = fmtDate(d.pulled);
+    var counts = {}; d.places.forEach(function(p){ counts[p.region] = (counts[p.region] || 0) + 1; });
+    $('rmTabs').innerHTML = [{ id: 'all', label: 'All' }].concat(d.regions).filter(function(r){ return r.id === 'all' || counts[r.id]; }).map(function(r){
+      return '<button class="rm-tab" role="tab" type="button" data-region="' + esc(r.id) + '" aria-selected="' + (r.id === 'all') + '">' + esc(r.label) + '<span>' + (r.id === 'all' ? d.places.length : counts[r.id]) + '</span></button>';
+    }).join('');
+    $('rmTabs').addEventListener('click', function(e){ var t = e.target.closest('.rm-tab'); if (!t) return; state.region = t.dataset.region; syncControls(); render(); fit(); });
+    var qT; $('rmSearch').addEventListener('input', function(e){ clearTimeout(qT); qT = setTimeout(function(){ state.q = e.target.value; render(); fit(); }, 120); });
+    $('rmUnvisited').addEventListener('click', function(){ state.unvisitedOnly = !state.unvisitedOnly; syncControls(); render(); fit(); });
+    $('rmList').addEventListener('click', function(e){
+      var b = e.target.closest('[data-act]'); if (!b) return;
+      var id = b.closest('.rm-card').dataset.id;
+      if (b.dataset.act === 'focus') { if (map && markers[id]) { map.flyTo(markers[id].getLatLng(), 13, { duration: .8 }); markers[id].openTooltip(); if (!window.matchMedia('(min-width:1024px)').matches) $('rmMapM').scrollIntoView({ behavior: 'smooth' }); } return; }
+      act(b.dataset.act, id);
+    });
+    $('rmSave').addEventListener('click', function(){ if (session()) accountSave(true); else openSheet('button'); });
+    $('saveSheetGoogleBtn').addEventListener('click', startGoogle);
+    $('ssX').addEventListener('click', function(){ closeSheet(true); });
+    $('ssNotNow').addEventListener('click', function(){ closeSheet(true); });
+    placeMap(); window.addEventListener('resize', placeMap);
+    render(); loadLeaflet();
+    funnel(function(F){ F.trackOnce('map_viewed', { detail: SLUG }); });
+    handleAuthHash(); mergeFromAccount();
+  }
+  fetch('/maps/' + SLUG + '.json').then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(build)
+    .catch(function(){ $('rmSub').textContent = 'The places could not load. Refresh to try again.'; });
+})();
+</script>
+</body>
+</html>

@@ -18,7 +18,9 @@
   var ANON_RE = /^[A-Za-z0-9-]{16,64}$/;
   var STEPS = ['landed', 'planner_opened', 'trip_started', 'signup_prompt_shown', 'signup_started', 'signed_in', 'trip_saved',
     // Side events (off the ladder): which field blocked the form, how long the wait screen was watched before leaving.
-    'form_blocked', 'trip_abandoned'];
+    'form_blocked', 'trip_abandoned',
+    // Viral-reel map (/maps/<slug>): opened, a place added to the trip, the list saved to an account.
+    'map_viewed', 'map_place_added', 'map_saved'];
   // Email sign-in needs custom SMTP: Supabase's built-in mailer only delivers
   // to team addresses (2 an hour). Turn this on once SMTP is set up.
   var EMAIL_SIGNIN = false;
@@ -123,13 +125,15 @@
   // If the sign-in lands elsewhere (Supabase falls back to site_url when the trip
   // URL is not allow-listed), go back to that trip: same origin, a trip page,
   // started within the last 30 minutes. Anything else gives null.
+  // A trip page, or a reel map (/maps/japan), whose sign-in started there.
+  var RETURN_PATH_RE = /^\/(?:trip(?:\.html)?|maps\/[a-z0-9-]{2,40}(?:\.html)?)$/;
   function returnTripUrl(raw, now, origin) {
     try {
       var r = JSON.parse(raw);
       if (!r || typeof r.url !== 'string' || typeof r.ts !== 'number') return null;
       if (now - r.ts > 30 * 60 * 1000 || now < r.ts - 60000) return null;
       var u = new URL(r.url);
-      if (u.origin !== origin || !/^\/trip(\.html)?$/.test(u.pathname)) return null;
+      if (u.origin !== origin || !RETURN_PATH_RE.test(u.pathname)) return null;
       return u.origin + u.pathname + u.search;
     } catch (e) { return null; }
   }

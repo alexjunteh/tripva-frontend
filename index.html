@@ -63,10 +63,10 @@
 // hash. Hand it to My Trips, which reads it, instead of dropping it.
 (function(){ try { if (/access_token=/.test(location.hash)) {
   // A Google sign-in started on a trip page comes back to that trip (Supabase sends it here when the
-  // trip URL is not in its redirect allowlist). Same rule as TripvaFunnel.returnTripUrl.
+  // trip URL is not in its redirect allowlist; a reel map /maps/<slug> too). Same rule as TripvaFunnel.returnTripUrl.
   var back = null;
   try { var r = JSON.parse(localStorage.getItem('tripva_return_trip')); var u = r && new URL(r.url);
-    if (u && u.origin === location.origin && /^\/trip(\.html)?$/.test(u.pathname) && Date.now() - r.ts < 1800000 && Date.now() > r.ts - 60000) back = u.origin + u.pathname + u.search;
+    if (u && u.origin === location.origin && /^\/(?:trip(?:\.html)?|maps\/[a-z0-9-]{2,40}(?:\.html)?)$/.test(u.pathname) && Date.now() - r.ts < 1800000 && Date.now() > r.ts - 60000) back = u.origin + u.pathname + u.search;
   } catch(e) {}
   if (back) { location.replace(back + location.hash); return; }
   location.replace('/mytrips.html' + location.hash);
