@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a12">
 <meta name="robots" content="noindex">
-<title>Japan: the places that went viral — Tripva map</title>
-<meta name="description" content="56 places in Japan from the Instagram reels that beat their creator's usual views, each with its original reel, a Google Maps link and a tick for the places you've been. Turn your picks into a day-by-day trip.">
+<title>Japan from the reels: 56 places on one map — Tripva</title>
+<meta name="description" content="56 places in Japan from 64 Instagram reels, each with its original reel, a Google Maps link and a tick for the places you've been. Turn your picks into a day-by-day trip.">
 <link rel="canonical" href="https://tripva.app/maps/japan">
 <meta property="og:site_name" content="Tripva">
-<meta property="og:title" content="Japan: the places that went viral">
+<meta property="og:title" content="Japan from the reels: 56 places on one map">
 <meta property="og:description" content="56 places from 64 Instagram reels. Tick where you've been, add the rest to a day-by-day trip.">
 <meta property="og:url" content="https://tripva.app/maps/japan">
 <meta property="og:type" content="website">
@@ -143,8 +143,8 @@ button{font-family:inherit}
       <a class="rm-toplink" href="/plan?destination=Japan&amp;from=reelmap-japan">Plan a Japan trip</a>
     </div>
     <header class="rm-head">
-      <div class="rm-kicker">Viral reel map</div>
-      <h1 id="rmTitle">Japan: the places that went viral</h1>
+      <div class="rm-kicker">Reel map</div>
+      <h1 id="rmTitle">Japan from the reels</h1>
       <p class="rm-sub" id="rmSub">Loading the places…</p>
       <div class="rm-progress" aria-live="polite">
         <div class="rm-progress-txt" id="rmProgress">Been there <b>0</b>/0</div>
@@ -210,14 +210,14 @@ button{font-family:inherit}
     // One map element, moved between the phone slot (above the list) and the desktop column.
     var el = $('rmMap');
     var slot = window.matchMedia('(min-width:1024px)').matches ? $('rmMapD') : $('rmMapM');
-    if (el.parentNode !== slot) { slot.appendChild(el); if (map) setTimeout(function(){ map.invalidateSize(); }, 50); }
+    if (el.parentNode !== slot) { slot.appendChild(el); if (map) setTimeout(function(){ map.invalidateSize(); fit(); }, 50); }
     $('rmMapM').style.display = slot === $('rmMapM') ? '' : 'none';
     $('rmMapD').style.display = slot === $('rmMapD') ? '' : 'none';
   }
   function color(p){ return list.been.indexOf(p.id) !== -1 ? '#4ADE80' : (p.reel.breakout ? '#D4A84B' : '#7C6AF7'); }
   function initMap(){
     if (!window.L || map) return;
-    map = L.map('rmMap', { zoomControl: true, attributionControl: true, scrollWheelZoom: false, tap: true }).setView([36.2, 138.2], 5);
+    map = L.map('rmMap', { zoomControl: true, attributionControl: true, scrollWheelZoom: false, tap: true, zoomSnap: 0.25 }).setView([36.2, 138.2], 5);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, className: 'tv-dark-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
     data.places.forEach(function(p){
       var m = L.circleMarker([p.lat, p.lng], { radius: p.reel.breakout ? 8 : 6, color: '#0A0B10', weight: 2, fillColor: color(p), fillOpacity: .95 });
